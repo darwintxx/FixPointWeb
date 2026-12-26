@@ -22,57 +22,23 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="table data-table pengguna-table align-middle mb-0">
+                <table class="table align-middle mb-0">
                     <thead>
-                        <tr><th>Nama</th><th>Username</th><th>Peran</th><th>Dibuat</th><th class="text-end">Aksi</th></tr>
+                        <tr><th>Nama</th><th>Peran</th><th class="text-end">Aksi</th></tr>
                     </thead>
                     <tbody>
                     {% for akun in daftar_pengguna %}
                         <tr>
                             <td><strong>{{ akun.nama or akun.username }}</strong>
+                                <small class="d-block text-muted">@{{ akun.username }}</small>
                                 {% if akun.username == pengguna_aktif %}
                                 <span class="status-pill status-selesai">kamu</span>
                                 {% endif %}
                             </td>
-                            <td class="money">{{ akun.username }}</td>
-                            <td>
-                                {% if akun.username != pengguna_aktif %}
-                                <form method="POST" class="d-flex gap-1"
-                                      action="{{ url_for('auth.ubah_peran', username=akun.username) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <select name="peran" class="form-select form-select-sm"
-                                            aria-label="Peran {{ akun.username }}">
-                                        {% for r in ['admin', 'teknisi', 'kasir'] %}
-                                        <option value="{{ r }}" {% if (akun.peran or 'admin') == r %}selected{% endif %}>{{ r }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Ubah</button>
-                                </form>
-                                {% else %}
-                                <span class="tag">{{ akun.peran or 'admin' }}</span>
-                                {% endif %}
-                            </td>
-                            <td>{{ akun.created_at or '—' }}</td>
+                            <td><span class="tag">{{ akun.peran or 'admin' }}</span></td>
                             <td class="text-end">
-                                <div class="row-actions">
-                                    <form method="POST" class="d-flex gap-1"
-                                          action="{{ url_for('auth.reset_password', username=akun.username) }}">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <input class="form-control form-control-sm" name="password"
-                                               type="password" minlength="8" required
-                                               placeholder="Password baru"
-                                               aria-label="Password baru untuk {{ akun.username }}">
-                                        <button class="btn btn-sm btn-outline-secondary" type="submit">Reset</button>
-                                    </form>
-                                    {% if akun.username != pengguna_aktif %}
-                                    <form method="POST"
-                                          action="{{ url_for('auth.hapus_pengguna', username=akun.username) }}"
-                                          data-confirm="Hapus akun {{ akun.username }}? Akun ini tidak bisa login lagi.">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button class="btn btn-sm btn-outline-danger" type="submit">Hapus</button>
-                                    </form>
-                                    {% endif %}
-                                </div>
+                                <a href="{{ url_for('auth.detail_pengguna', username=akun.username) }}"
+                                   class="btn btn-sm btn-outline-secondary">Detail</a>
                             </td>
                         </tr>
                     {% endfor %}

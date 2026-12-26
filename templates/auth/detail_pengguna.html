@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Pengguna {{ akun.username }} | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header detail-head">
+    <div class="detail-title">
+        <p class="mono text-muted mb-1">PENGGUNA · @{{ akun.username }}</p>
+        <h2>{{ akun.nama or akun.username }}</h2>
+        <p>Akun login FixPoint{% if akun.created_at %} · dibuat {{ akun.created_at }}{% endif %}</p>
+    </div>
+    <div class="detail-actions">
+        <span class="tag">{{ akun.peran or 'admin' }}</span>
+        {% if akun.username == pengguna_aktif %}
+        <span class="status-pill status-selesai">kamu</span>
+        {% endif %}
+        <span class="spacer"></span>
+        <a href="{{ url_for('auth.pengguna') }}" class="btn btn-outline-secondary">← Kembali</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <section class="panel-card">
+            <div class="panel-head">
+                <div>
+                    <h3>Peran akun</h3>
+                    <p>Admin bebas, teknisi hanya antrean servis,
+                       kasir transaksi &amp; pembayaran.</p>
+                </div>
+            </div>
+            {% if akun.username != pengguna_aktif %}
+            <form method="POST" class="d-flex gap-2"
+                  action="{{ url_for('auth.ubah_peran', username=akun.username) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="peran" class="form-select" aria-label="Peran {{ akun.username }}">
+                    {% for r in ['admin', 'teknisi', 'kasir'] %}
+                    <option value="{{ r }}" {% if (akun.peran or 'admin') == r %}selected{% endif %}>{{ r }}</option>
+                    {% endfor %}
+                </select>
+                <button class="btn btn-primary" type="submit">Ubah peran</button>
+            </form>
+            {% else %}
+            <p class="text-muted small-note">Ini akun yang sedang kamu pakai,
+               perannya tidak bisa diubah sendiri.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <div class="col-lg-6">
+        <section class="panel-card">
+            <div class="panel-head">
+                <div>
+                    <h3>Reset password</h3>
+                    <p>Password baru minimal 8 karakter. Akun ini harus
+                       login ulang dengan password baru.</p>
+                </div>
+            </div>
+            <form method="POST" class="d-flex gap-2"
+                  action="{{ url_for('auth.reset_password', username=akun.username) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="form-control" name="password" type="password"
+                       minlength="8" required placeholder="Password baru"
+                       aria-label="Password baru untuk {{ akun.username }}">
+                <button class="btn btn-outline-secondary" type="submit">Reset</button>
+            </form>
+        </section>
+    </div>
+</div>
+
+{% if akun.username != pengguna_aktif %}
+<section class="panel-card mt-3">
+    <div class="panel-head">
+        <div>
+            <h3>Hapus akun</h3>
+            <p>Akun ini tidak bisa login lagi. Data transaksi dan riwayat
+               yang pernah dibuatnya tetap tersimpan.</p>
+        </div>
+    </div>
+    <form method="POST"
+          action="{{ url_for('auth.hapus_pengguna', username=akun.username) }}"
+          data-confirm="Hapus akun {{ akun.username }}? Akun ini tidak bisa login lagi.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger">Hapus Akun</button>
+    </form>
+</section>
+{% endif %}
+{% endblock %}

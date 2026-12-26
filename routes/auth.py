@@ -142,6 +142,20 @@ def pengguna():
     )
 
 
+@auth_bp.route("/pengguna/<username>")
+def detail_pengguna(username):
+    """Detail satu akun: ubah peran, reset password, hapus akun."""
+    akun = pengguna_model.cari_username(username)
+    if akun is None:
+        flash("Akun tidak ditemukan.", "warning")
+        return redirect(url_for("auth.pengguna"))
+    return render_template(
+        "auth/detail_pengguna.html",
+        akun=akun,
+        pengguna_aktif=session.get("pengguna"),
+    )
+
+
 @auth_bp.route("/pengguna/<username>/reset-password", methods=["POST"])
 def reset_password(username):
     password = request.form.get("password", "")
@@ -152,7 +166,7 @@ def reset_password(username):
     else:
         pengguna_model.reset_password(username, password)
         flash(f"Password akun {username} berhasil direset.", "success")
-    return redirect(url_for("auth.pengguna"))
+    return redirect(url_for("auth.detail_pengguna", username=username))
 
 
 @auth_bp.route("/pengguna/<username>/hapus", methods=["POST"])
@@ -191,7 +205,7 @@ def ubah_peran(username):
     else:
         pengguna_model.ubah_peran(username, peran)
         flash(f"Peran akun {username} sekarang {peran}.", "success")
-    return redirect(url_for("auth.pengguna"))
+    return redirect(url_for("auth.detail_pengguna", username=username))
 
 
 def _nilai_sql(nilai):

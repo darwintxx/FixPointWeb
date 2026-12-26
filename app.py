@@ -83,6 +83,7 @@ AREA_ENDPOINT = {
     "transaksi.hapus_foto": "foto",
     "nota.cetak": "nota_cetak",
     "auth.pengguna": "pengguna",
+    "auth.detail_pengguna": "pengguna",
     "auth.reset_password": "pengguna",
     "auth.hapus_pengguna": "pengguna",
     "auth.ubah_peran": "pengguna",
