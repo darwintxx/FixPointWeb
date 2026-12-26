@@ -121,7 +121,7 @@
 </div>
 
 <nav class="mobile-nav" aria-label="Navigasi utama">
-    {% for href, label, blueprint, paths, area in nav_items if label not in ('Teknisi', 'Pengguna') and boleh(area) %}
+    {% for href, label, blueprint, paths, area in nav_items if boleh(area) %}
     {% set active = (request.path == '/') if blueprint is none else (request.blueprint == blueprint) %}
     <a href="{{ href }}" class="{% if active %}active{% endif %}" {% if active %}aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true">{{ paths|safe }}</svg>
