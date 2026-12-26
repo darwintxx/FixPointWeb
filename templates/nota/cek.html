@@ -1,0 +1,93 @@
+{% extends "auth_base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Cek Nota Servis | FixPoint{% endblock %}
+
+{% block content %}
+<h2 class="auth-title">Cek Nota Servis</h2>
+<p class="text-muted">Masukkan nomor nota dan nomor telepon yang kamu
+    daftarkan saat menitipkan HP atau laptop.</p>
+
+<form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3">
+        <label class="form-label" for="kode_nota">Nomor Nota</label>
+        <input class="form-control" id="kode_nota" name="kode_nota"
+               value="{{ kode_nota }}" placeholder="mis. 3 atau #3"
+               inputmode="numeric" required autofocus>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="no_telepon">Nomor Telepon</label>
+        <input class="form-control" id="no_telepon" name="no_telepon"
+               value="{{ no_telepon }}" placeholder="08xxxxxxxxxx"
+               autocomplete="tel" inputmode="tel" required>
+    </div>
+    <button class="btn btn-primary w-100" type="submit">Cek Status Servis</button>
+</form>
+
+{% if transaksi %}
+<hr>
+<div class="nota-hasil">
+    <div class="d-flex justify-content-between align-items-center gap-2">
+        <strong>Nota #{{ transaksi.id_servis }}</strong>
+        {{ ui.pill(transaksi.status_servis) }}
+    </div>
+    <dl class="kv">
+        <dt>Pelanggan</dt><dd>{{ transaksi.nama_pelanggan }}</dd>
+        <dt>Perangkat</dt>
+        <dd>{{ transaksi.jenis_perangkat }} {{ transaksi.merek }} {{ transaksi.model }}</dd>
+        <dt>Keluhan</dt><dd>{{ transaksi.keluhan }}</dd>
+        <dt>Teknisi</dt><dd>{{ transaksi.nama_teknisi }}</dd>
+        <dt>Tanggal masuk</dt><dd>{{ transaksi.tanggal_masuk }}</dd>
+        <dt>Estimasi selesai</dt><dd>{{ transaksi.estimasi_selesai or '—' }}</dd>
+        {% if transaksi.tanggal_selesai %}
+        <dt>Tanggal selesai</dt><dd>{{ transaksi.tanggal_selesai }}</dd>
+        {% endif %}
+    </dl>
+
+    {% if sparepart_digunakan %}
+    <h4 class="subhead mt-3">Sparepart yang digunakan</h4>
+    {% for item in sparepart_digunakan %}
+    <div class="cost-row">
+        <span>{{ item.nama_sparepart }} × {{ item.jumlah }}</span>
+        <strong class="money">{{ ui.money(item.subtotal) }}</strong>
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    <div class="cost-row">
+        <span>Biaya jasa</span>
+        <strong class="money">{{ ui.money(transaksi.biaya_jasa) }}</strong>
+    </div>
+    <div class="cost-total">
+        <span>Total biaya</span>
+        <strong class="money">{{ ui.money(total_biaya) }}</strong>
+    </div>
+    {% if bayar %}
+    <div class="cost-row">
+        <span>Sudah dibayar</span>
+        <strong class="money">{{ ui.money(bayar.dibayar) }}</strong>
+    </div>
+    <div class="cost-row">
+        <span>Sisa tagihan</span>
+        <strong class="money">{{ ui.money(bayar.sisa) }}</strong>
+    </div>
+    <p class="mt-2">{{ ui.pill(bayar.status_bayar) }}</p>
+    {% endif %}
+    {% if garansi %}
+    <p class="text-muted">{{ garansi.label }}</p>
+    {% endif %}
+
+    {% if transaksi.status_servis == 'Selesai' %}
+    <div class="alert alert-success mt-3">Servis selesai, perangkat siap diambil.</div>
+    {% elif transaksi.status_servis == 'Diambil' %}
+    <div class="alert alert-success mt-3">Perangkat sudah diambil. Terima kasih!</div>
+    {% elif transaksi.status_servis == 'Menunggu Sparepart' %}
+    <div class="alert alert-warning mt-3">Pengerjaan menunggu sparepart datang.</div>
+    {% endif %}
+</div>
+{% endif %}
+
+<p class="auth-alt">Admin?
+    <a href="{{ url_for('auth.login') }}">Login di sini</a>
+</p>
+{% endblock %}

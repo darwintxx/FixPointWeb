@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nota Servis #{{ transaksi.id_servis }} | FixPoint</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/ikon-fixpoint.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="nota-cetak-body">
+<main class="nota-cetak">
+    <header class="nota-cetak-head">
+        <div>
+            <strong class="nota-cetak-brand">FixPoint</strong>
+            <small>Manajemen servis HP dan laptop</small>
+        </div>
+        <div class="text-end">
+            <strong>NOTA #{{ transaksi.id_servis }}</strong>
+            <small>{{ transaksi.tanggal_masuk }}</small>
+        </div>
+    </header>
+
+    <dl class="kv">
+        <dt>Pelanggan</dt>
+        <dd>{{ transaksi.nama_pelanggan }} · {{ transaksi.no_telepon }}</dd>
+        <dt>Perangkat</dt>
+        <dd>{{ transaksi.jenis_perangkat }} {{ transaksi.merek }} {{ transaksi.model }}
+            {% if transaksi.nomor_seri %}· seri {{ transaksi.nomor_seri }}{% endif %}</dd>
+        <dt>Keluhan</dt><dd>{{ transaksi.keluhan }}</dd>
+        {% if transaksi.diagnosa %}
+        <dt>Diagnosis</dt><dd>{{ transaksi.diagnosa }}</dd>
+        {% endif %}
+        <dt>Teknisi</dt><dd>{{ transaksi.nama_teknisi }}</dd>
+        <dt>Status</dt><dd>{{ transaksi.status_servis }}</dd>
+        <dt>Estimasi selesai</dt><dd>{{ transaksi.estimasi_selesai or '—' }}</dd>
+        {% if transaksi.tanggal_selesai %}
+        <dt>Tanggal selesai</dt><dd>{{ transaksi.tanggal_selesai }}</dd>
+        {% endif %}
+        {% if garansi %}
+        <dt>Garansi</dt><dd>{{ garansi.label }}</dd>
+        {% endif %}
+    </dl>
+
+    <hr>
+    {% for item in sparepart_digunakan %}
+    <div class="cost-row">
+        <span>{{ item.nama_sparepart }} × {{ item.jumlah }} {{ item.satuan or '' }}</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(item.subtotal).replace(',', '.') }}</strong>
+    </div>
+    {% endfor %}
+    <div class="cost-row">
+        <span>Biaya jasa</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(transaksi.biaya_jasa or 0).replace(',', '.') }}</strong>
+    </div>
+    <div class="cost-total">
+        <span>Total biaya</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(total_biaya).replace(',', '.') }}</strong>
+    </div>
+    {% if bayar %}
+    <div class="cost-row">
+        <span>Sudah dibayar</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(bayar.dibayar).replace(',', '.') }}</strong>
+    </div>
+    <div class="cost-row">
+        <span>Sisa tagihan ({{ bayar.status_bayar }})</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(bayar.sisa).replace(',', '.') }}</strong>
+    </div>
+    {% endif %}
+
+    <p class="nota-cetak-foot">
+        Simpan nota ini. Cek status servis di halaman <strong>Cek Nota</strong>
+        dengan nomor nota <strong>#{{ transaksi.id_servis }}</strong> dan nomor
+        telepon yang terdaftar. Terima kasih sudah mempercayakan HP/laptop
+        kamu ke FixPoint.
+    </p>
+
+    <div class="nota-cetak-actions">
+        <button class="btn btn-primary" type="button" onclick="window.print()">Cetak Nota</button>
+        <a class="btn btn-outline-secondary"
+           href="{{ url_for('transaksi.detail', id=transaksi.id_servis) }}">Kembali</a>
+    </div>
+</main>
+</body>
+</html>

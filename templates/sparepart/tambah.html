@@ -1,0 +1,113 @@
+
+{% extends "base.html" %}
+
+{% block title %}Tambah Sparepart | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h2>Tambah Sparepart</h2>
+    <p>Masukkan komponen baru ke inventaris FixPoint.</p>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="nama_sparepart">Nama Sparepart</label>
+            <input type="text"
+                   name="nama_sparepart" id="nama_sparepart"
+                   class="form-control"
+                   placeholder="Contoh: Baterai Poco F4"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="kategori">Kategori</label>
+
+            <select name="kategori" id="kategori" class="form-select" required>
+                <option value="">-- Pilih Kategori --</option>
+                <option value="Baterai">Baterai</option>
+                <option value="LCD">LCD</option>
+                <option value="Charging">Charging</option>
+                <option value="Flexible">Flexible</option>
+                <option value="IC">IC</option>
+                <option value="Kamera">Kamera</option>
+                <option value="Lainnya">Lainnya</option>
+            </select>
+        </div>
+
+        <div class="row">
+
+            <div class="col-md-6 mb-3">
+                <label class="form-label" for="stok">Jumlah Stok</label>
+                <input type="number"
+                       name="stok" id="stok"
+                       class="form-control"
+                       min="0"
+                       value="0"
+                       required>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label class="form-label" for="stok_minimum">Stok Minimum</label>
+                <input type="number"
+                       name="stok_minimum" id="stok_minimum"
+                       class="form-control"
+                       min="0"
+                       value="5"
+                       required>
+            </div>
+
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="harga_beli">Harga Beli (Rp)</label>
+            <input type="number"
+                   name="harga_beli" id="harga_beli"
+                   class="form-control"
+                   min="0"
+                   step="1"
+                   value="0"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="harga_jual">Harga Jual (Rp)</label>
+            <input type="number"
+                   name="harga_jual" id="harga_jual"
+                   class="form-control"
+                   min="0"
+                   step="1"
+                   value="0"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="satuan">Satuan</label>
+
+            <select name="satuan" id="satuan" class="form-select">
+                <option value="Pcs">Pcs</option>
+                <option value="Unit">Unit</option>
+                <option value="Set">Set</option>
+            </select>
+        </div>
+        <div class="form-actions">
+
+        <button type="submit" class="btn btn-primary">
+            Simpan Sparepart
+        </button>
+
+        <a href="{{ url_for('sparepart.index') }}"
+           class="btn btn-outline-secondary">
+            Kembali
+        </a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

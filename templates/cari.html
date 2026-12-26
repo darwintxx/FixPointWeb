@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Hasil Pencarian | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Hasil pencarian</h2>
+        <p>{{ total }} hasil untuk “{{ keyword }}” di semua modul.</p>
+    </div>
+</div>
+
+{% if hasil.transaksi %}
+<section class="panel-card mb-3">
+    <div class="panel-head"><h3>Transaksi Servis</h3></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>No</th><th>Perangkat / Pelanggan</th><th>Teknisi</th>
+                <th>Status</th><th></th></tr></thead>
+            <tbody>
+                {% for t in hasil.transaksi %}
+                <tr>
+                    <td class="mono text-muted">#{{ t.id_servis }}</td>
+                    <td><strong>{{ t.merek }} {{ t.model }}</strong>
+                        <small class="d-block text-muted">{{ t.nama_pelanggan }}</small></td>
+                    <td>{{ t.nama_teknisi }}</td>
+                    <td>{{ ui.pill(t.status_servis) }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
+                        href="{{ url_for('transaksi.detail', id=t.id_servis) }}">Detail</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if hasil.pelanggan %}
+<section class="panel-card mb-3">
+    <div class="panel-head"><h3>Pelanggan</h3></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Nama</th><th>No. Telepon</th><th>Alamat</th><th></th></tr></thead>
+            <tbody>
+                {% for p in hasil.pelanggan %}
+                <tr>
+                    <td>{{ ui.who(p.nama) }}</td>
+                    <td>{{ p.no_telepon }}</td>
+                    <td>{{ p.alamat or '—' }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
+                        href="{{ url_for('pelanggan.edit', id=p.id_pelanggan) }}">Edit</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if hasil.perangkat %}
+<section class="panel-card mb-3">
+    <div class="panel-head"><h3>Perangkat</h3></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Perangkat</th><th>Pemilik</th><th>Nomor Seri</th><th></th></tr></thead>
+            <tbody>
+                {% for p in hasil.perangkat %}
+                <tr>
+                    <td><strong>{{ p.merek }} {{ p.model }}</strong>
+                        <small class="d-block text-muted">{{ p.jenis_perangkat }}</small></td>
+                    <td>{{ p.nama_pelanggan }}</td>
+                    <td class="mono">{{ p.nomor_seri or '—' }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
+                        href="{{ url_for('perangkat.edit', id=p.id_perangkat) }}">Edit</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if hasil.teknisi %}
+<section class="panel-card mb-3">
+    <div class="panel-head"><h3>Teknisi</h3></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Nama</th><th>Keahlian</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                {% for t in hasil.teknisi %}
+                <tr>
+                    <td>{{ ui.who(t.nama_teknisi) }}</td>
+                    <td>{{ t.keahlian or '—' }}</td>
+                    <td>{{ ui.pill(t.status) }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
+                        href="{{ url_for('teknisi.edit', id=t.id_teknisi) }}">Edit</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if hasil.sparepart %}
+<section class="panel-card mb-3">
+    <div class="panel-head"><h3>Sparepart</h3></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Nama</th><th>Kategori</th><th>Stok</th>
+                <th class="text-end">Harga Jual</th><th></th></tr></thead>
+            <tbody>
+                {% for s in hasil.sparepart %}
+                <tr>
+                    <td><strong>{{ s.nama_sparepart }}</strong></td>
+                    <td>{{ s.kategori or '—' }}</td>
+                    <td>{{ s.stok }} {{ s.satuan or '' }}</td>
+                    <td class="money text-end">{{ ui.money(s.harga_jual) }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
+                        href="{{ url_for('sparepart.edit', id=s.id_sparepart) }}">Edit</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if total == 0 %}
+<section class="panel-card">
+    {{ ui.empty('Tidak ada hasil',
+                'Tidak ada data yang cocok dengan kata kunci "' ~ keyword ~ '". Coba kata kunci lain.',
+                url_for('dashboard'), 'Kembali ke Dashboard') }}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Sparepart | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Sparepart</h2><p>Persediaan komponen servis — pantau yang menipis sebelum kehabisan.</p></div>
+    <a href="{{ url_for('sparepart.tambah') }}" class="btn btn-primary"><span class="plus-sign">+</span> Tambah Sparepart</a>
+</div>
+
+<section class="kpi-strip kpi-strip-3" aria-label="Ringkasan stok">
+    <div class="kpi"><span class="kpi-label">Jenis sparepart</span>
+        <strong>{{ ringkasan.total_item or 0 }}</strong><small>item tercatat</small></div>
+    <div class="kpi"><span class="kpi-label">Total stok</span>
+        <strong>{{ ringkasan.total_stok or 0 }}</strong><small>semua satuan</small></div>
+    <div class="kpi {% if ringkasan.stok_menipis %}kpi-alert{% endif %}">
+        <span class="kpi-label">Stok menipis</span>
+        <strong>{{ ringkasan.stok_menipis or 0 }}</strong>
+        <small>{% if ringkasan.stok_menipis %}perlu segera dipesan ulang{% else %}semua stok aman{% endif %}</small></div>
+</section>
+
+<section class="panel-card">
+    {{ ui.searchbar(url_for('sparepart.index'), keyword, 'Cari nama atau kategori sparepart…') }}
+    {% if sparepart %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Sparepart</th><th>Kategori</th><th>Stok</th>
+                <th class="text-end">Harga Beli</th><th class="text-end">Harga Jual</th>
+                <th>Status Stok</th><th class="text-end">Aksi</th></tr></thead>
+            <tbody>
+                {% for s in sparepart %}
+                {% set stok_status = 'Habis' if s.stok == 0 else ('Menipis' if s.stok <= s.stok_minimum else 'Tersedia') %}
+                <tr>
+                    <td><strong>{{ s.nama_sparepart }}</strong>
+                        <small class="d-block text-muted">minimum {{ s.stok_minimum }} {{ s.satuan or '' }}</small></td>
+                    <td><span class="tag">{{ s.kategori }}</span></td>
+                    <td><strong>{{ s.stok }}</strong> <span class="text-muted">{{ s.satuan or '' }}</span></td>
+                    <td class="money text-end">{{ ui.money(s.harga_beli) }}</td>
+                    <td class="money text-end">{{ ui.money(s.harga_jual) }}</td>
+                    <td>{{ ui.pill(stok_status) }}</td>
+                    <td class="text-end">{{ ui.actions(url_for('sparepart.edit', id=s.id_sparepart),
+                        url_for('sparepart.hapus', id=s.id_sparepart), 'sparepart ' ~ s.nama_sparepart) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-foot">Menampilkan <strong>{{ sparepart|length }}</strong> jenis sparepart{% if keyword %} untuk “{{ keyword }}”{% endif %}.</p>
+    {% else %}
+    {% if keyword %}
+    {{ ui.empty('Tidak ada sparepart yang cocok',
+                'Tidak ada hasil untuk kata kunci "' ~ keyword ~ '". Coba kata kunci lain.',
+                url_for('sparepart.index'), 'Lihat Semua') }}
+    {% else %}
+    {{ ui.empty('Belum ada sparepart', 'Tambahkan komponen yang sering dipakai servis.',
+                url_for('sparepart.tambah'), '+ Tambah Sparepart') }}
+    {% endif %}
+    {% endif %}
+</section>
+
+<section class="panel-card">
+    <div class="panel-head"><div><h3>Riwayat stok terakhir</h3>
+        <p>Stok masuk dan keluar tercatat otomatis.</p></div></div>
+    {% if riwayat_stok %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Waktu</th><th>Sparepart</th><th>Perubahan</th>
+                <th>Stok sesudah</th><th>Keterangan</th><th>Oleh</th></tr></thead>
+            <tbody>
+                {% for r in riwayat_stok %}
+                <tr>
+                    <td class="text-nowrap">{{ r.waktu or '—' }}</td>
+                    <td><strong>{{ r.nama_sparepart }}</strong></td>
+                    <td><span class="tag">{{ '+' if r.perubahan > 0 else '' }}{{ r.perubahan }}</span></td>
+                    <td>{{ r.stok_sesudah }}</td>
+                    <td>{{ r.keterangan or '—' }}</td>
+                    <td>{{ r.oleh or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">Belum ada riwayat stok tercatat.</p>
+    {% endif %}
+</section>
+{% endblock %}

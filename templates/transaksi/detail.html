@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Servis #{{ transaksi.id_servis }} | FixPoint{% endblock %}
+
+{% block content %}
+{% set status = transaksi.status_servis %}
+{% set step_index = {'Menunggu': 0, 'Diproses': 1, 'Menunggu Sparepart': 1, 'Selesai': 2, 'Diambil': 3}.get(status, -1) %}
+
+<div class="page-header detail-head">
+    <div class="detail-title">
+        <p class="mono text-muted mb-1">NOTA #{{ transaksi.id_servis }} · masuk {{ transaksi.tanggal_masuk }}</p>
+        <h2>{{ transaksi.merek }} {{ transaksi.model }}</h2>
+        <p>{{ transaksi.jenis_perangkat }}{% if transaksi.nomor_seri %} · seri <span class="mono">{{ transaksi.nomor_seri }}</span>{% endif %}
+           · milik {{ transaksi.nama_pelanggan }}</p>
+    </div>
+    <div class="detail-actions">
+        {{ ui.pill(status) }}
+        {{ ui.pill(bayar.status_bayar) }}
+        {% if wa_link %}
+        <a href="{{ wa_link }}" target="_blank" rel="noopener"
+           class="btn btn-wa">Kirim WA</a>
+        {% endif %}
+        {% if boleh('transaksi_kelola') and status not in ['Diambil', 'Dibatalkan'] %}
+        <a href="{{ url_for('transaksi.edit', id=transaksi.id_servis) }}"
+           class="btn btn-outline-secondary">Edit</a>
+        {% endif %}
+{% if boleh('transaksi_kelola') %}
+        <form method="POST" action="{{ url_for('transaksi.hapus', id=transaksi.id_servis) }}"
+              data-confirm="Hapus transaksi servis #{{ transaksi.id_servis }}? Stok sparepart yang terpakai akan dikembalikan.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger">Hapus Transaksi</button>
+        </form>
+        {% endif %}
+        {% if boleh('nota_cetak') %}
+        <a href="{{ url_for('nota.cetak', id=transaksi.id_servis) }}"
+           class="btn btn-outline-secondary" target="_blank" rel="noopener">Cetak Nota</a>
+        {% endif %}
+        <span class="spacer"></span>
+        <a href="{{ url_for('transaksi.index') }}" class="btn btn-outline-secondary">← Kembali</a>
+    </div>
+</div>
+
+{% if status == 'Dibatalkan' %}
+<div class="alert alert-danger">Transaksi ini <strong>dibatalkan</strong>. Unit tidak dikerjakan.</div>
+{% else %}
+<ol class="steps" aria-label="Progres servis: {{ status }}">
+    {% for label in ['Menunggu', 'Diproses', 'Selesai', 'Diambil'] %}
+    <li class="{% if loop.index0 <= step_index %}done{% endif %}">{{ label }}</li>
+    {% endfor %}
+</ol>
+{% if status == 'Menunggu Sparepart' %}
+<p class="text-muted small-note">Pengerjaan berhenti sementara — menunggu sparepart datang.</p>
+{% endif %}
+{% endif %}
+
+<div class="detail-grid">
+    <div class="detail-main">
+        <section class="panel-card">
+            <div class="panel-head"><div><h3>Keluhan &amp; diagnosis</h3>
+                <p>Catatan pelanggan dan hasil pemeriksaan teknisi.</p></div></div>
+            <div class="note-block">
+                <span>Keluhan pelanggan</span>
+                <p>{{ transaksi.keluhan }}</p>
+            </div>
+            <div class="note-block">
+                <span>Diagnosis teknisi</span>
+                <p class="mb-0">{{ transaksi.diagnosa or 'Belum ada diagnosis — unit belum diperiksa.' }}</p>
+            </div>
+            <dl class="kv">
+                <dt>Pelanggan</dt><dd>{{ transaksi.nama_pelanggan }}</dd>
+                <dt>Teknisi</dt><dd>{{ transaksi.nama_teknisi }}</dd>
+                <dt>Tanggal masuk</dt><dd>{{ transaksi.tanggal_masuk }}</dd>
+                <dt>Estimasi selesai</dt><dd>{{ transaksi.estimasi_selesai or '—' }}</dd>
+                {% if transaksi.tanggal_selesai %}<dt>Tanggal selesai</dt><dd>{{ transaksi.tanggal_selesai }}</dd>{% endif %}
+                <dt>Garansi</dt><dd>{{ garansi.label }}</dd>
+                <dt>Telepon pelanggan</dt><dd>{{ transaksi.no_telepon or '—' }}</dd>
+            </dl>
+        </section>
+
+        <section class="panel-card">
+            <div class="panel-head"><div><h3>Sparepart yang digunakan</h3>
+                <p>Stok berkurang otomatis setiap sparepart ditambahkan.</p></div></div>
+            {% if sparepart_digunakan %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Sparepart</th><th>Jumlah</th>
+                        <th class="text-end">Harga Satuan</th><th class="text-end">Subtotal</th>
+                        {% if boleh('transaksi_kelola') and status not in ['Diambil', 'Dibatalkan'] %}<th></th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for item in sparepart_digunakan %}
+                        <tr>
+                            <td><strong>{{ item.nama_sparepart }}</strong></td>
+                            <td>{{ item.jumlah }} {{ item.satuan or '' }}</td>
+                            <td class="money text-end">{{ ui.money(item.harga_satuan) }}</td>
+                            <td class="money text-end">{{ ui.money(item.subtotal) }}</td>
+                            {% if boleh('transaksi_kelola') and status not in ['Diambil', 'Dibatalkan'] %}
+                            <td class="text-end">
+                                <form method="POST"
+                                      action="{{ url_for('transaksi.hapus_sparepart', id=transaksi.id_servis, id_detail=item.id_detail) }}"
+                                      data-confirm="Lepas {{ item.nama_sparepart }} dari servis ini? Stoknya akan dikembalikan.">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-danger">Lepas</button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Belum ada sparepart yang digunakan pada servis ini.</p>
+            {% endif %}
+
+            {% if boleh('transaksi_kelola') %}
+            <hr>
+            <h4 class="subhead">Tambah sparepart</h4>
+            {% if status in ['Diambil', 'Dibatalkan'] %}
+            <p class="text-muted mb-0">Transaksi sudah {{ status|lower }}, sparepart tidak bisa ditambahkan lagi.</p>
+            {% elif daftar_sparepart %}
+            <form method="POST" action="{{ url_for('transaksi.tambah_sparepart', id=transaksi.id_servis) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-7">
+                        <label for="id_sparepart" class="form-label">Pilih sparepart (stok tersedia)</label>
+                        <select name="id_sparepart" id="id_sparepart" class="form-select" required>
+                            <option value="">— Pilih sparepart —</option>
+                            {% for sparepart in daftar_sparepart %}
+                            <option value="{{ sparepart.id_sparepart }}">
+                                {{ sparepart.nama_sparepart }} · stok {{ sparepart.stok }} {{ sparepart.satuan or '' }} · {{ ui.money(sparepart.harga_jual) }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="jumlah" class="form-label">Jumlah</label>
+                        <input type="number" name="jumlah" id="jumlah" class="form-control"
+                               min="1" step="1" value="1" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Tambah</button>
+                    </div>
+                </div>
+            </form>
+            {% else %}
+            <p class="text-muted mb-0">Tidak ada sparepart dengan stok tersedia.
+                {% if boleh('sparepart') %}<a href="{{ url_for('sparepart.index') }}">Cek persediaan →</a>{% endif %}</p>
+            {% endif %}
+            {% endif %}
+        </section>
+
+        <section class="panel-card">
+            <div class="panel-head"><div><h3>Pembayaran</h3>
+                <p>DP dan pelunasan tercatat di sini. Sisa dihitung otomatis.</p></div>
+                {{ ui.pill(bayar.status_bayar) }}</div>
+            {% if pembayaran %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Tanggal</th><th>Metode</th><th>Keterangan</th>
+                        <th>Oleh</th><th class="text-end">Jumlah</th>
+                        {% if boleh('pembayaran') %}<th></th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for b in pembayaran %}
+                        <tr>
+                            <td class="text-nowrap">{{ b.tanggal or '—' }}</td>
+                            <td><span class="tag">{{ b.metode }}</span></td>
+                            <td>{{ b.keterangan or '—' }}</td>
+                            <td>{{ b.dibuat_oleh or '—' }}</td>
+                            <td class="money text-end">{{ ui.money(b.jumlah) }}</td>
+                            {% if boleh('pembayaran') %}
+                            <td class="text-end">
+                                <form method="POST"
+                                      action="{{ url_for('transaksi.hapus_pembayaran', id=transaksi.id_servis, id_pembayaran=b.id_pembayaran) }}"
+                                      data-confirm="Hapus pembayaran {{ ui.money(b.jumlah) }} ini? Sisa tagihan akan bertambah lagi.">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted">Belum ada pembayaran tercatat.</p>
+            {% endif %}
+            <div class="cost-row"><span>Total dibayar</span>
+                <strong class="money">{{ ui.money(bayar.dibayar) }}</strong></div>
+            <div class="cost-total"><span>Sisa tagihan</span>
+                <strong class="money">{{ ui.money(bayar.sisa) }}</strong></div>
+            {% if boleh('pembayaran') %}
+            {% if bayar.sisa > 0 %}
+            <hr>
+            <h4 class="subhead">Catat pembayaran</h4>
+            <form method="POST" action="{{ url_for('transaksi.tambah_pembayaran', id=transaksi.id_servis) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label for="jumlah_bayar" class="form-label">Jumlah (Rp)</label>
+                        <input type="number" name="jumlah" id="jumlah_bayar" class="form-control"
+                               min="1" step="1" value="{{ bayar.sisa|int }}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="metode_bayar" class="form-label">Metode</label>
+                        <select name="metode" id="metode_bayar" class="form-select">
+                            {% for m in metode_bayar %}<option>{{ m }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="keterangan_bayar" class="form-label">Keterangan</label>
+                        <input type="text" name="keterangan" id="keterangan_bayar"
+                               class="form-control" placeholder="mis. Pelunasan">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Catat</button>
+                    </div>
+                </div>
+            </form>
+            {% else %}
+            <p class="text-muted mb-0 mt-2">Tagihan sudah lunas.</p>
+            {% endif %}
+            {% endif %}
+        </section>
+
+        <section class="panel-card">
+            <div class="panel-head"><div><h3>Foto kondisi unit</h3>
+                <p>Bukti kondisi HP/laptop saat diterima dan setelah selesai.</p></div></div>
+            {% if foto %}
+            <div class="foto-grid">
+                {% for f in foto %}
+                <figure class="foto-item">
+                    <a href="{{ url_for('static', filename='uploads/' ~ f.nama_file) }}"
+                       target="_blank" rel="noopener">
+                        <img src="{{ url_for('static', filename='uploads/' ~ f.nama_file) }}"
+                             alt="Foto unit {{ f.jenis }}" loading="lazy">
+                    </a>
+                    <figcaption>
+                        <span class="tag">{{ 'Saat diterima' if f.jenis == 'diterima' else 'Setelah selesai' }}</span>
+                        {% if f.keterangan %}<small>{{ f.keterangan }}</small>{% endif %}
+                        {% if boleh('foto') %}
+                        <form method="POST"
+                              action="{{ url_for('transaksi.hapus_foto', id=transaksi.id_servis, id_foto=f.id_foto) }}"
+                              data-confirm="Hapus foto ini?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+                        </form>
+                        {% endif %}
+                    </figcaption>
+                </figure>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted">Belum ada foto kondisi unit.</p>
+            {% endif %}
+            {% if boleh('foto') %}
+            <hr>
+            <form method="POST" enctype="multipart/form-data"
+                  action="{{ url_for('transaksi.tambah_foto', id=transaksi.id_servis) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                        <label for="foto" class="form-label">File foto (JPG/PNG/WebP, maks 5 MB)</label>
+                        <input type="file" name="foto" id="foto" class="form-control"
+                               accept=".jpg,.jpeg,.png,.webp" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="jenis_foto" class="form-label">Jenis</label>
+                        <select name="jenis" id="jenis_foto" class="form-select">
+                            <option value="diterima">Saat diterima</option>
+                            <option value="selesai">Setelah selesai</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="keterangan_foto" class="form-label">Keterangan</label>
+                        <input type="text" name="keterangan" id="keterangan_foto"
+                               class="form-control" placeholder="mis. Layar retak">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Unggah</button>
+                    </div>
+                </div>
+            </form>
+            {% endif %}
+        </section>
+
+        <section class="panel-card">
+            <div class="panel-head"><div><h3>Riwayat status</h3>
+                <p>Jejak perubahan status servis ini.</p></div></div>
+            {% if riwayat %}
+            <ol class="timeline">
+                {% for r in riwayat %}
+                <li>
+                    <div class="timeline-dot" aria-hidden="true"></div>
+                    <div>
+                        <strong>{{ r.status_baru }}</strong>
+                        {% if r.status_lama %}<span class="text-muted">dari {{ r.status_lama }}</span>{% endif %}
+                        <small class="d-block text-muted">{{ r.waktu or '' }}{% if r.diubah_oleh %} · oleh {{ r.diubah_oleh }}{% endif %}</small>
+                        {% if r.catatan %}<p class="mb-0">{{ r.catatan }}</p>{% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="text-muted mb-0">Belum ada riwayat tercatat.</p>
+            {% endif %}
+        </section>
+    </div>
+
+    <aside class="detail-side">
+        <section class="panel-card sticky-card">
+            <div class="panel-head"><div><h3>Ringkasan biaya</h3></div></div>
+            <div class="cost-row"><span>Biaya jasa</span><strong class="money">{{ ui.money(transaksi.biaya_jasa) }}</strong></div>
+            <div class="cost-row"><span>Total sparepart</span><strong class="money">{{ ui.money(total_sparepart) }}</strong></div>
+            <div class="cost-total"><span>Total biaya servis</span><strong class="money">{{ ui.money(total_biaya) }}</strong></div>
+            <div class="cost-row"><span>Sudah dibayar</span><strong class="money">{{ ui.money(bayar.dibayar) }}</strong></div>
+            <div class="cost-row"><span>Sisa tagihan</span><strong class="money">{{ ui.money(bayar.sisa) }}</strong></div>
+            <p class="mt-2">{{ ui.pill(bayar.status_bayar) }}</p>
+            <p class="text-muted small-note">{{ garansi.label }}</p>
+
+            <hr>
+            <h4 class="subhead">Ubah status</h4>
+            <form method="POST" class="status-form status-form-stack"
+                  action="{{ url_for('transaksi.update_status', id=transaksi.id_servis) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="status_servis" class="form-select" aria-label="Status servis">
+                    {% for s in ['Menunggu', 'Diproses', 'Menunggu Sparepart', 'Selesai', 'Diambil', 'Dibatalkan'] %}
+                    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="catatan" class="form-control"
+                       placeholder="Catatan (opsional)" aria-label="Catatan perubahan status">
+                <button class="btn btn-primary w-100" type="submit">Simpan status</button>
+                <small class="text-muted">Setelah disimpan, kamu kembali ke daftar transaksi.</small>
+            </form>
+        </section>
+    </aside>
+</div>
+{% endblock %}

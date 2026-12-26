@@ -1,0 +1,68 @@
+
+{% extends "base.html" %}
+
+{% block title %}Tambah Teknisi | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h2>Tambah Teknisi</h2>
+    <p>Daftarkan teknisi baru.</p>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="nama_teknisi">Nama Teknisi</label>
+            <input type="text"
+                   name="nama_teknisi" id="nama_teknisi"
+                   class="form-control"
+                   placeholder="Masukkan nama teknisi"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="no_telepon">Nomor Telepon</label>
+            <input type="text"
+                   name="no_telepon" id="no_telepon"
+                   class="form-control"
+                   placeholder="08xxxxxxxxxx">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="keahlian">Keahlian</label>
+            <select name="keahlian" id="keahlian" class="form-select" required>
+                <option value="">-- Pilih Keahlian --</option>
+                <option value="Hardware HP">Hardware HP</option>
+                <option value="Software HP">Software HP</option>
+                <option value="Hardware Laptop">Hardware Laptop</option>
+                <option value="Software Laptop">Software Laptop</option>
+                <option value="Umum">Umum</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="status">Status</label>
+            <select name="status" id="status" class="form-select">
+                <option value="Aktif">Aktif</option>
+                <option value="Tidak Aktif">Tidak Aktif</option>
+            </select>
+        </div>
+        <div class="form-actions">
+
+        <button type="submit" class="btn btn-primary">
+            Simpan Teknisi
+        </button>
+
+        <a href="{{ url_for('teknisi.index') }}"
+           class="btn btn-outline-secondary">Kembali</a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

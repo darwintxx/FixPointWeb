@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Kelola Pengguna{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Kelola Pengguna</h2>
+        <p>Akun yang boleh masuk ke FixPoint. Admin bebas, teknisi hanya
+           antrean servis, kasir transaksi &amp; pembayaran.</p>
+    </div>
+    <a href="{{ url_for('auth.backup_database') }}" class="btn btn-outline-secondary">
+        ⬇ Backup Database (.sql)</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <section class="panel-card">
+            <div class="panel-head">
+                <div>
+                    <h3>Akun terdaftar</h3>
+                    <p>{{ daftar_pengguna|length }} akun</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table data-table align-middle mb-0">
+                    <thead>
+                        <tr><th>Nama</th><th>Username</th><th>Peran</th><th>Dibuat</th><th class="text-end">Aksi</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for akun in daftar_pengguna %}
+                        <tr>
+                            <td><strong>{{ akun.nama or akun.username }}</strong>
+                                {% if akun.username == pengguna_aktif %}
+                                <span class="status-pill status-selesai">kamu</span>
+                                {% endif %}
+                            </td>
+                            <td class="money">{{ akun.username }}</td>
+                            <td>
+                                {% if akun.username != pengguna_aktif %}
+                                <form method="POST" class="d-flex gap-1"
+                                      action="{{ url_for('auth.ubah_peran', username=akun.username) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select name="peran" class="form-select form-select-sm"
+                                            aria-label="Peran {{ akun.username }}">
+                                        {% for r in ['admin', 'teknisi', 'kasir'] %}
+                                        <option value="{{ r }}" {% if (akun.peran or 'admin') == r %}selected{% endif %}>{{ r }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Ubah</button>
+                                </form>
+                                {% else %}
+                                <span class="tag">{{ akun.peran or 'admin' }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ akun.created_at or '—' }}</td>
+                            <td class="text-end">
+                                <div class="row-actions">
+                                    <form method="POST" class="d-flex gap-1"
+                                          action="{{ url_for('auth.reset_password', username=akun.username) }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input class="form-control form-control-sm" name="password"
+                                               type="password" minlength="8" required
+                                               placeholder="Password baru"
+                                               aria-label="Password baru untuk {{ akun.username }}">
+                                        <button class="btn btn-sm btn-outline-secondary" type="submit">Reset</button>
+                                    </form>
+                                    {% if akun.username != pengguna_aktif %}
+                                    <form method="POST"
+                                          action="{{ url_for('auth.hapus_pengguna', username=akun.username) }}"
+                                          data-confirm="Hapus akun {{ akun.username }}? Akun ini tidak bisa login lagi.">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">Hapus</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-4">
+        <section class="panel-card">
+            <div class="panel-head">
+                <div>
+                    <h3>Buat akun baru</h3>
+                    <p>Password minimal 8 karakter.</p>
+                </div>
+            </div>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label" for="nama">Nama</label>
+                    <input class="form-control" id="nama" name="nama"
+                           placeholder="Nama pengguna">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="username">Username</label>
+                    <input class="form-control" id="username" name="username"
+                           required placeholder="mis. teknisi1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="peran">Peran</label>
+                    <select class="form-select" id="peran" name="peran">
+                        <option value="admin">Admin — akses penuh</option>
+                        <option value="teknisi">Teknisi — antrean, status, foto</option>
+                        <option value="kasir">Kasir — transaksi, pembayaran, laporan</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="password">Password</label>
+                    <input class="form-control" id="password" name="password"
+                           type="password" minlength="8" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="konfirmasi_password">Ulangi Password</label>
+                    <input class="form-control" id="konfirmasi_password"
+                           name="konfirmasi_password" type="password"
+                           minlength="8" required>
+                </div>
+                <button class="btn btn-primary w-100" type="submit">Buat Akun</button>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}

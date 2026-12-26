@@ -1,0 +1,26 @@
+{% extends "auth_base.html" %}
+{% block title %}Login | FixPoint{% endblock %}
+
+{% block content %}
+<h2 class="auth-title">Login Admin</h2>
+<p class="text-muted">Masuk untuk mengelola servis HP dan laptop.</p>
+
+<form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3">
+        <label class="form-label" for="username">Username</label>
+        <input class="form-control" id="username" name="username"
+               autocomplete="username" required autofocus>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" id="password" name="password"
+               type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn btn-primary w-100" type="submit">Login</button>
+</form>
+
+<p class="auth-alt">Pelanggan mau cek status servis?
+    <a href="{{ url_for('nota.cek') }}">Cek nota di sini</a>
+</p>
+{% endblock %}

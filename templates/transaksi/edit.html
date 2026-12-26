@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Servis #{{ transaksi.id_servis }} | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h2>Edit Transaksi Servis #{{ transaksi.id_servis }}</h2>
+        <p>Perbaiki data servis yang salah catat. Status diubah dari halaman detail.</p>
+    </div>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <h5 class="mb-3">Informasi Perangkat</h5>
+
+        <div class="mb-3">
+            <label class="form-label" for="id_perangkat">Pilih Perangkat</label>
+            <select name="id_perangkat" id="id_perangkat" class="form-select" required>
+                {% for p in perangkat %}
+                <option value="{{ p.id_perangkat }}"
+                        {% if p.id_perangkat == transaksi.id_perangkat %}selected{% endif %}>
+                    {{ p.nama_pelanggan }} - {{ p.jenis_perangkat }} - {{ p.merek }} {{ p.model }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="keluhan">Keluhan Pelanggan</label>
+            <textarea name="keluhan" id="keluhan" class="form-control" rows="3"
+                      required>{{ transaksi.keluhan }}</textarea>
+        </div>
+
+        <hr>
+
+        <h5 class="mb-3">Informasi Teknisi</h5>
+
+        <div class="mb-3">
+            <label class="form-label" for="id_teknisi">Pilih Teknisi</label>
+            <select name="id_teknisi" id="id_teknisi" class="form-select" required>
+                {% for t in teknisi %}
+                <option value="{{ t.id_teknisi }}"
+                        {% if t.id_teknisi == transaksi.id_teknisi %}selected{% endif %}>
+                    {{ t.nama_teknisi }} - {{ t.keahlian }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="diagnosa">Hasil Diagnosa</label>
+            <textarea name="diagnosa" id="diagnosa" class="form-control" rows="3"
+                      placeholder="Isi setelah pemeriksaan, jika sudah tersedia.">{{ transaksi.diagnosa or '' }}</textarea>
+        </div>
+
+        <hr>
+
+        <h5 class="mb-3">Informasi Biaya dan Waktu</h5>
+
+        <div class="mb-3">
+            <label class="form-label" for="tanggal_masuk">Tanggal Masuk</label>
+            <input type="date" name="tanggal_masuk" id="tanggal_masuk"
+                   class="form-control" value="{{ transaksi.tanggal_masuk }}" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="estimasi_selesai">Estimasi Selesai</label>
+            <input type="date" name="estimasi_selesai" id="estimasi_selesai"
+                   class="form-control" value="{{ transaksi.estimasi_selesai or '' }}">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="biaya_jasa">Biaya Jasa (Rp)</label>
+            <input type="number" name="biaya_jasa" id="biaya_jasa"
+                   class="form-control" min="0" step="1"
+                   value="{{ transaksi.biaya_jasa|int if transaksi.biaya_jasa is not none else 0 }}">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="garansi_hari">Garansi (hari)</label>
+            <input type="number" name="garansi_hari" id="garansi_hari"
+                   class="form-control" min="0" max="3650" step="1"
+                   value="{{ transaksi.garansi_hari if transaksi.garansi_hari is not none else 30 }}">
+            <small class="text-muted">0 = tanpa garansi. Dihitung sejak tanggal selesai.</small>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+            <a href="{{ url_for('transaksi.detail', id=transaksi.id_servis) }}"
+               class="btn btn-outline-secondary">Kembali</a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

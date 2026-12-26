@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 240" role="img" aria-label="FixPoint — manajemen servis HP dan laptop">
+  <title>FixPoint</title>
+  <g transform="translate(0 0) scale(1.0)">
+  <rect x="10" y="10" width="220" height="220" rx="52" fill="#1E40AF"/>
+  <rect x="72" y="58" width="34" height="124" rx="9" fill="#FFFFFF"/>
+  <rect x="72" y="58" width="96" height="34" rx="9" fill="#FFFFFF"/>
+  <rect x="72" y="112" width="62" height="30" rx="9" fill="#FFFFFF"/>
+  <circle cx="186" cy="127" r="18" fill="#EA580C"/>
+</g>
+  <text x="288" y="128" font-family="Inter, Arial, sans-serif" font-size="96" font-weight="800" letter-spacing="-3"><tspan fill="#0F2044">Fix</tspan><tspan fill="#1E40AF">Point</tspan></text>
+  <text x="292" y="178" font-family="Inter, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="4.5" fill="#64748B">MANAJEMEN SERVIS HP DAN LAPTOP</text>
+</svg>

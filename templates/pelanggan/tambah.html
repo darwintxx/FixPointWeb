@@ -1,0 +1,59 @@
+
+{% extends "base.html" %}
+
+{% block title %}Tambah Pelanggan | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h2>Tambah Pelanggan</h2>
+    <p>Masukkan informasi pelanggan baru.</p>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="nama">Nama Pelanggan</label>
+            <input type="text"
+                   name="nama" id="nama"
+                   class="form-control"
+                   placeholder="Masukkan nama pelanggan"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="no_telepon">Nomor Telepon</label>
+            <input type="text"
+                   name="no_telepon" id="no_telepon"
+                   class="form-control"
+                   placeholder="Contoh: 081234567890"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="alamat">Alamat</label>
+            <textarea name="alamat" id="alamat"
+                      class="form-control"
+                      rows="3"
+                      placeholder="Masukkan alamat pelanggan"></textarea>
+        </div>
+        <div class="form-actions">
+
+        <button type="submit" class="btn btn-primary">
+            Simpan Pelanggan
+        </button>
+
+        <a href="{{ url_for('pelanggan.index') }}"
+           class="btn btn-outline-secondary">
+            Kembali
+        </a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

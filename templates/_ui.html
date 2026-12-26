@@ -1,0 +1,48 @@
+{# Komponen UI bersama — hanya tampilan, tidak menyentuh backend. #}
+{% macro money(v) -%}
+Rp {{ "{:,.0f}".format((v or 0)|float).replace(",", ".") }}
+{%- endmacro %}
+
+{% macro pill(status) -%}
+{% set s = (status or '-')|string %}
+<span class="pill pill-{{ s|lower|replace(' ', '-') }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro avatar(name) -%}
+{% set parts = ((name or '?')|string).split() %}
+<span class="avatar" aria-hidden="true">{{ (parts[0][0] if parts else '?')|upper }}{{ (parts[1][0] if parts|length > 1 else '')|upper }}</span>
+{%- endmacro %}
+
+{% macro who(name, sub='') -%}
+<span class="who">{{ avatar(name) }}<span class="who-copy"><strong>{{ name }}</strong>{% if sub %}<small>{{ sub }}</small>{% endif %}</span></span>
+{%- endmacro %}
+
+{% macro empty(title, sub, href='', cta='') -%}
+<div class="empty-state">
+    <div class="empty-mark" aria-hidden="true">◎</div>
+    <strong>{{ title }}</strong>
+    <p>{{ sub }}</p>
+    {% if href and cta %}<a class="btn btn-primary btn-sm" href="{{ href }}">{{ cta }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro searchbar(action, keyword, placeholder) -%}
+<form method="GET" action="{{ action }}" class="toolbar-search" role="search">
+    <label class="search-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="keyword" value="{{ keyword or '' }}" placeholder="{{ placeholder }}" autocomplete="off">
+    </label>
+    <button class="btn btn-dark" type="submit">Cari</button>
+    {% if keyword %}<a class="btn btn-outline-secondary" href="{{ action }}">Reset</a>{% endif %}
+</form>
+{%- endmacro %}
+
+{% macro actions(edit_url, delete_url, label) -%}
+<div class="row-actions">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ edit_url }}">Edit</a>
+    <form method="POST" action="{{ delete_url }}" data-confirm="Hapus {{ label }} ini? Tindakan ini tidak bisa dibatalkan.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
+    </form>
+</div>
+{%- endmacro %}

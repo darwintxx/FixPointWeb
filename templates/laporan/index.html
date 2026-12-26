@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Laporan | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Laporan Servis</h2>
+        <p>Rekap transaksi dan nilai servis per periode. Filter memakai tanggal masuk.</p></div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-success"
+           href="{{ url_for('laporan.export_excel', tanggal_mulai=tanggal_mulai, tanggal_akhir=tanggal_akhir, status=status) }}">
+            Ekspor Excel</a>
+        <a class="btn btn-danger"
+           href="{{ url_for('laporan.export_pdf', tanggal_mulai=tanggal_mulai, tanggal_akhir=tanggal_akhir, status=status) }}">
+            Ekspor PDF</a>
+    </div>
+</div>
+
+<section class="panel-card mb-3">
+    <form method="GET" action="{{ url_for('laporan.index') }}">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label for="tanggal_mulai" class="form-label">Tanggal mulai</label>
+                <input type="date" id="tanggal_mulai" name="tanggal_mulai"
+                       class="form-control" value="{{ tanggal_mulai }}">
+            </div>
+            <div class="col-md-3">
+                <label for="tanggal_akhir" class="form-label">Tanggal akhir</label>
+                <input type="date" id="tanggal_akhir" name="tanggal_akhir"
+                       class="form-control" value="{{ tanggal_akhir }}">
+            </div>
+            <div class="col-md-3">
+                <label for="status" class="form-label">Status servis</label>
+                <select id="status" name="status" class="form-select">
+                    <option value="">Semua status</option>
+                    {% for item_status in status_servis %}
+                    <option value="{{ item_status }}" {% if status == item_status %}selected{% endif %}>
+                        {{ item_status }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Terapkan</button>
+                <a href="{{ url_for('laporan.index') }}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </div>
+    </form>
+</section>
+
+<section class="kpi-strip" aria-label="Ringkasan laporan">
+    <div class="kpi"><span class="kpi-label">Total transaksi</span>
+        <strong>{{ total_transaksi }}</strong>
+        <small>{{ tanggal_mulai or 'awal' }} – {{ tanggal_akhir or 'sekarang' }}</small></div>
+    <div class="kpi"><span class="kpi-label">Selesai / diambil</span>
+        <strong>{{ servis_selesai }}</strong><small>pekerjaan tuntas</small></div>
+    <div class="kpi"><span class="kpi-label">Masih berjalan</span>
+        <strong>{{ servis_berjalan }}</strong><small>menunggu &amp; diproses</small></div>
+    <div class="kpi"><span class="kpi-label">Biaya jasa</span>
+        <strong class="kpi-money">{{ ui.money(total_biaya_jasa) }}</strong><small>dari transaksi terfilter</small></div>
+    <div class="kpi"><span class="kpi-label">Nilai total</span>
+        <strong class="kpi-money text-accent">{{ ui.money(total_pendapatan) }}</strong>
+        <small>jasa + sparepart {{ ui.money(total_sparepart) }}</small></div>
+</section>
+
+<section class="panel-card">
+    <div class="panel-head">
+        <div><h3>Data transaksi</h3><p>Sesuai filter di atas.</p></div>
+        <span class="tag">{{ total_transaksi }} data</span>
+    </div>
+    {% if laporan %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>ID</th><th>Tanggal Masuk</th><th>Perangkat / Pelanggan</th>
+                <th>Teknisi</th><th>Status</th><th class="text-end">Biaya Jasa</th>
+                <th class="text-end">Sparepart</th><th class="text-end">Total</th></tr></thead>
+            <tbody>
+                {% for item in laporan %}
+                <tr>
+                    <td class="mono text-muted">#{{ item.id_servis }}</td>
+                    <td class="text-nowrap">{{ item.tanggal_masuk }}</td>
+                    <td><strong>{{ item.merek }} {{ item.model }}</strong>
+                        <small class="d-block text-muted">{{ item.nama_pelanggan }} · {{ item.jenis_perangkat }}</small></td>
+                    <td>{{ item.nama_teknisi }}</td>
+                    <td>{{ ui.pill(item.status_servis) }}</td>
+                    <td class="money text-end">{{ ui.money(item.biaya_jasa) }}</td>
+                    <td class="money text-end">{{ ui.money(item.total_sparepart) }}</td>
+                    <td class="money text-end"><strong>{{ ui.money(item.total_biaya) }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {{ ui.empty('Tidak ada transaksi', 'Tidak ada data untuk periode dan status yang dipilih. Coba longgarkan filternya.') }}
+    {% endif %}
+</section>
+{% endblock %}

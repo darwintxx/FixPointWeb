@@ -1,0 +1,114 @@
+
+{% extends "base.html" %}
+
+{% block title %}Edit Sparepart | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h2>Edit Sparepart</h2>
+    <p>Perbarui informasi dan persediaan sparepart.</p>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="nama_sparepart">Nama Sparepart</label>
+            <input type="text"
+                   name="nama_sparepart" id="nama_sparepart"
+                   class="form-control"
+                   value="{{ sparepart.nama_sparepart }}"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="kategori">Kategori</label>
+
+            <select name="kategori" id="kategori" class="form-select">
+                {% for k in ['Baterai', 'LCD', 'Charging', 'Flexible', 'IC', 'Kamera', 'Lainnya'] %}
+                    <option value="{{ k }}"
+                        {% if sparepart.kategori == k %}selected{% endif %}>
+                        {{ k }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="row">
+
+            <div class="col-md-6 mb-3">
+                <label class="form-label" for="stok">Jumlah Stok</label>
+                <input type="number"
+                       name="stok" id="stok"
+                       class="form-control"
+                       min="0"
+                       value="{{ sparepart.stok }}"
+                       required>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label class="form-label" for="stok_minimum">Stok Minimum</label>
+                <input type="number"
+                       name="stok_minimum" id="stok_minimum"
+                       class="form-control"
+                       min="0"
+                       value="{{ sparepart.stok_minimum }}"
+                       required>
+            </div>
+
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="harga_beli">Harga Beli (Rp)</label>
+            <input type="number"
+                   name="harga_beli" id="harga_beli"
+                   class="form-control"
+                   min="0"
+                   step="1"
+                   value="{{ sparepart.harga_beli }}"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="harga_jual">Harga Jual (Rp)</label>
+            <input type="number"
+                   name="harga_jual" id="harga_jual"
+                   class="form-control"
+                   min="0"
+                   step="1"
+                   value="{{ sparepart.harga_jual }}"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="satuan">Satuan</label>
+
+            <select name="satuan" id="satuan" class="form-select">
+                {% for s in ['Pcs', 'Unit', 'Set'] %}
+                    <option value="{{ s }}"
+                        {% if sparepart.satuan == s %}selected{% endif %}>
+                        {{ s }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-actions">
+
+        <button type="submit" class="btn btn-primary">
+            Simpan Perubahan
+        </button>
+
+        <a href="{{ url_for('sparepart.index') }}"
+           class="btn btn-outline-secondary">
+            Kembali
+        </a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,19 @@
+# Konfigurasi & rahasia
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Upload & backup data pelanggan
+static/uploads/*
+!static/uploads/.gitkeep
+*.sql
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

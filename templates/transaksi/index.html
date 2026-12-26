@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Transaksi Servis | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Transaksi Servis</h2>
+        <p>Semua servis HP dan laptop, dari unit diterima sampai diambil pemiliknya.</p>
+    </div>
+{% if boleh('transaksi_kelola') %}
+    <a href="{{ url_for('transaksi.tambah') }}" class="btn btn-primary">
+        <span class="plus-sign">+</span> Servis Baru
+    </a>
+    {% endif %}
+</div>
+
+{# Chip filter memakai parameter keyword yang sudah didukung route transaksi. #}
+{% set statuses = ['Menunggu', 'Diproses', 'Menunggu Sparepart', 'Selesai', 'Diambil', 'Dibatalkan'] %}
+<div class="chips" aria-label="Filter status servis">
+    <a class="chip {% if not keyword %}on{% endif %}" href="{{ url_for('transaksi.index') }}">Semua</a>
+    {% for s in statuses %}
+    <a class="chip {% if keyword == s %}on{% endif %}"
+       href="{{ url_for('transaksi.index', keyword=s) }}">{{ s }}</a>
+    {% endfor %}
+</div>
+
+<section class="panel-card">
+    {{ ui.searchbar(url_for('transaksi.index'), keyword, 'Cari pelanggan, perangkat, atau status…') }}
+
+    {% if transaksi %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>No</th><th>Perangkat / Pelanggan</th><th>Teknisi</th>
+                    <th>Tanggal Masuk</th><th class="text-end">Biaya Jasa</th>
+                    <th>Status</th><th>Pembayaran</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in transaksi %}
+                <tr data-job
+                    data-id="{{ t.id_servis }}"
+                    data-status="{{ t.status_servis }}"
+                    data-device="{{ t.merek }} {{ t.model }}"
+                    data-owner="{{ t.nama_pelanggan }}"
+                    data-teknisi="{{ t.nama_teknisi }}"
+                    data-date="{{ t.tanggal_masuk }}"
+                    data-href="{{ url_for('transaksi.detail', id=t.id_servis) }}">
+                    <td class="mono text-muted">#{{ t.id_servis }}</td>
+                    <td>
+                        <strong>{{ t.merek }} {{ t.model }}</strong>
+                        <small class="d-block text-muted">{{ t.nama_pelanggan }} · {{ t.jenis_perangkat }}</small>
+                    </td>
+                    <td>{{ ui.who(t.nama_teknisi) }}</td>
+                    <td class="text-nowrap">{{ t.tanggal_masuk }}</td>
+                    <td class="money text-end">{{ ui.money(t.biaya_jasa) }}</td>
+                    <td>{{ ui.pill(t.status_servis) }}</td>
+                    <td>{{ ui.pill(t.status_bayar) }}
+                        {% if t.sisa_bayar and t.sisa_bayar > 0 %}
+                        <small class="d-block text-muted">sisa {{ ui.money(t.sisa_bayar) }}</small>
+                        {% endif %}</td>
+                    <td class="text-end">
+                        <a href="{{ url_for('transaksi.detail', id=t.id_servis) }}"
+                           class="btn btn-sm btn-outline-secondary">Detail</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-foot">Menampilkan <strong>{{ transaksi|length }}</strong> transaksi{% if keyword %} untuk “{{ keyword }}”{% endif %}.</p>
+    {% else %}
+    {{ ui.empty('Tidak ada transaksi',
+                'Belum ada servis yang cocok. Coba kata kunci lain, atau terima servis baru.',
+                url_for('transaksi.tambah'), '+ Terima Servis') }}
+    {% endif %}
+</section>
+{% endblock %}

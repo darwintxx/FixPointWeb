@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Ikon FixPoint">
+  <title>FixPoint</title>
+  <g transform="translate(0 0) scale(1.0)">
+  <rect x="10" y="10" width="220" height="220" rx="52" fill="#1E40AF"/>
+  <rect x="72" y="58" width="34" height="124" rx="9" fill="#FFFFFF"/>
+  <rect x="72" y="58" width="96" height="34" rx="9" fill="#FFFFFF"/>
+  <rect x="72" y="112" width="62" height="30" rx="9" fill="#FFFFFF"/>
+  <circle cx="186" cy="127" r="18" fill="#EA580C"/>
+</g>
+</svg>

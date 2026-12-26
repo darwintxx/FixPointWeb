@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Teknisi | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Teknisi</h2><p>Tim yang mengerjakan servis, beserta keahliannya.</p></div>
+    <a href="{{ url_for('teknisi.tambah') }}" class="btn btn-primary"><span class="plus-sign">+</span> Tambah Teknisi</a>
+</div>
+
+<section class="panel-card">
+    {{ ui.searchbar(url_for('teknisi.index'), keyword, 'Cari nama atau keahlian…') }}
+    {% if teknisi %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Teknisi</th><th>No. Telepon</th><th>Keahlian</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+            <tbody>
+                {% for t in teknisi %}
+                <tr>
+                    <td>{{ ui.who(t.nama_teknisi, 'ID #' ~ t.id_teknisi) }}</td>
+                    <td class="mono text-nowrap">{{ t.no_telepon or '—' }}</td>
+                    <td><span class="tag">{{ t.keahlian }}</span></td>
+                    <td>{{ ui.pill(t.status) }}</td>
+                    <td class="text-end">{{ ui.actions(url_for('teknisi.edit', id=t.id_teknisi),
+                        url_for('teknisi.hapus', id=t.id_teknisi), 'teknisi ' ~ t.nama_teknisi) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-foot">Menampilkan <strong>{{ teknisi|length }}</strong> teknisi{% if keyword %} untuk “{{ keyword }}”{% endif %}.</p>
+    {% else %}
+    {% if keyword %}
+    {{ ui.empty('Tidak ada teknisi yang cocok',
+                'Tidak ada hasil untuk kata kunci "' ~ keyword ~ '". Coba kata kunci lain.',
+                url_for('teknisi.index'), 'Lihat Semua') }}
+    {% else %}
+    {{ ui.empty('Belum ada teknisi', 'Tambahkan teknisi agar transaksi servis bisa ditugaskan.',
+                url_for('teknisi.tambah'), '+ Tambah Teknisi') }}
+    {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

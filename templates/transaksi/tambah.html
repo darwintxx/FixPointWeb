@@ -1,0 +1,143 @@
+
+{% extends "base.html" %}
+
+{% block title %}Servis Baru | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h2>Registrasi Servis Baru</h2>
+    <p>Masukkan informasi perangkat yang akan diperbaiki.</p>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <h5 class="mb-3">Informasi Perangkat</h5>
+
+        <div class="mb-3">
+            <label class="form-label" for="id_perangkat">Pilih Perangkat</label>
+
+            <select name="id_perangkat" id="id_perangkat" class="form-select" required>
+                <option value="">-- Pilih Perangkat --</option>
+
+                {% for p in perangkat %}
+                <option value="{{ p.id_perangkat }}">
+                    {{ p.nama_pelanggan }} -
+                    {{ p.jenis_perangkat }} -
+                    {{ p.merek }} {{ p.model }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="keluhan">Keluhan Pelanggan</label>
+
+            <textarea name="keluhan" id="keluhan"
+                      class="form-control"
+                      rows="3"
+                      placeholder="Contoh: HP tidak bisa mengisi daya."
+                      required></textarea>
+        </div>
+
+        <hr>
+
+        <h5 class="mb-3">Informasi Teknisi</h5>
+
+        <div class="mb-3">
+            <label class="form-label" for="id_teknisi">Pilih Teknisi</label>
+
+            <select name="id_teknisi" id="id_teknisi" class="form-select" required>
+                <option value="">-- Pilih Teknisi --</option>
+
+                {% for t in teknisi %}
+                <option value="{{ t.id_teknisi }}">
+                    {{ t.nama_teknisi }} - {{ t.keahlian }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="diagnosa">Hasil Diagnosa</label>
+
+            <textarea name="diagnosa" id="diagnosa"
+                      class="form-control"
+                      rows="3"
+                      placeholder="Isi setelah pemeriksaan, jika sudah tersedia."></textarea>
+        </div>
+
+        <hr>
+
+        <h5 class="mb-3">Informasi Biaya dan Waktu</h5>
+
+        <div class="mb-3">
+            <label class="form-label" for="tanggal_masuk">Tanggal Masuk</label>
+
+            <input type="date"
+                   name="tanggal_masuk" id="tanggal_masuk"
+                   class="form-control"
+                   value="{{ tanggal_hari_ini }}"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="estimasi_selesai">Estimasi Selesai</label>
+
+            <input type="date"
+                   name="estimasi_selesai" id="estimasi_selesai"
+                   class="form-control"
+>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="biaya_jasa">Biaya Jasa (Rp)</label>
+
+            <input type="number"
+                   name="biaya_jasa" id="biaya_jasa"
+                   class="form-control"
+                   min="0"
+                   step="1"
+                   value="0">
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label" for="uang_muka">Uang Muka / DP (Rp)</label>
+                <input type="number" name="uang_muka" id="uang_muka"
+                       class="form-control" min="0" step="1" value="0">
+                <small class="text-muted">Isi 0 bila belum ada DP.</small>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label" for="metode_uang_muka">Metode DP</label>
+                <select name="metode_uang_muka" id="metode_uang_muka" class="form-select">
+                    <option>Tunai</option><option>Transfer</option>
+                    <option>QRIS</option><option>Lainnya</option>
+                </select>
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label" for="garansi_hari">Garansi (hari)</label>
+                <input type="number" name="garansi_hari" id="garansi_hari"
+                       class="form-control" min="0" max="3650" step="1" value="30">
+                <small class="text-muted">0 = tanpa garansi.</small>
+            </div>
+        </div>
+        <div class="form-actions">
+
+        <button type="submit" class="btn btn-primary">
+            Simpan Transaksi
+        </button>
+
+        <a href="{{ url_for('transaksi.index') }}"
+           class="btn btn-outline-secondary">
+            Kembali
+        </a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

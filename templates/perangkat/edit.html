@@ -1,0 +1,90 @@
+
+{% extends "base.html" %}
+
+{% block title %}Edit Perangkat | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h2>Edit Perangkat</h2>
+    <p>Perbarui informasi perangkat pelanggan.</p>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="id_pelanggan">Pemilik Perangkat</label>
+
+            <select name="id_pelanggan" id="id_pelanggan" class="form-select" required>
+                {% for p in pelanggan %}
+                <option value="{{ p.id_pelanggan }}"
+                    {% if p.id_pelanggan == perangkat.id_pelanggan %}
+                        selected
+                    {% endif %}>
+                    {{ p.nama }} - {{ p.no_telepon }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="jenis_perangkat">Jenis Perangkat</label>
+
+            <select name="jenis_perangkat" id="jenis_perangkat" class="form-select">
+                <option value="HP"
+                    {% if perangkat.jenis_perangkat == 'HP' %}selected{% endif %}>
+                    HP
+                </option>
+
+                <option value="Laptop"
+                    {% if perangkat.jenis_perangkat == 'Laptop' %}selected{% endif %}>
+                    Laptop
+                </option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="merek">Merek</label>
+            <input type="text" name="merek" id="merek"
+                   class="form-control"
+                   value="{{ perangkat.merek }}" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="model">Model</label>
+            <input type="text" name="model" id="model"
+                   class="form-control"
+                   value="{{ perangkat.model }}" required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="nomor_seri">Nomor Seri / IMEI</label>
+            <input type="text" name="nomor_seri" id="nomor_seri"
+                   class="form-control"
+                   value="{{ perangkat.nomor_seri or '' }}">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="kelengkapan">Kelengkapan</label>
+            <textarea name="kelengkapan" id="kelengkapan"
+                      class="form-control"
+                      rows="3">{{ perangkat.kelengkapan or '' }}</textarea>
+        </div>
+        <div class="form-actions">
+
+        <button type="submit" class="btn btn-primary">
+            Simpan Perubahan
+        </button>
+
+        <a href="{{ url_for('perangkat.index') }}"
+           class="btn btn-outline-secondary">Kembali</a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

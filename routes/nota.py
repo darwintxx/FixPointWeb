@@ -1,0 +1,138 @@
+import re
+from decimal import Decimal
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+
+from connection import get_connection
+from models.fitur import info_garansi, ringkasan_bayar, total_dibayar
+
+nota_bp = Blueprint("nota", __name__)
+
+
+def _hanya_angka(teks):
+    return re.sub(r"\D", "", teks or "")
+
+
+def _ambil_nota(id_servis):
+    conn = get_connection()
+    if conn is None:
+        raise ConnectionError("Koneksi database gagal!")
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT ts.*, p.jenis_perangkat, p.merek, p.model, p.nomor_seri,
+                   pl.nama AS nama_pelanggan, pl.no_telepon,
+                   t.nama_teknisi
+            FROM transaksi_servis ts
+            JOIN perangkat p ON ts.id_perangkat = p.id_perangkat
+            JOIN pelanggan pl ON p.id_pelanggan = pl.id_pelanggan
+            JOIN teknisi t ON ts.id_teknisi = t.id_teknisi
+            WHERE ts.id_servis = %s
+        """, (id_servis,))
+        transaksi = cursor.fetchone()
+        if transaksi is None:
+            return None, [], Decimal("0.00"), Decimal("0.00"), None, None
+
+        cursor.execute("""
+            SELECT ds.jumlah, ds.harga_satuan, ds.subtotal,
+                   s.nama_sparepart, s.satuan
+            FROM detail_sparepart ds
+            JOIN sparepart s ON ds.id_sparepart = s.id_sparepart
+            WHERE ds.id_servis = %s
+            ORDER BY ds.id_detail ASC
+        """, (id_servis,))
+        sparepart = cursor.fetchall()
+        total_sparepart = sum(
+            (item["subtotal"] or Decimal("0.00") for item in sparepart),
+            Decimal("0.00"),
+        )
+        total_biaya = (transaksi.get("biaya_jasa") or Decimal("0.00")) \
+            + total_sparepart
+        bayar = ringkasan_bayar(
+            total_biaya, total_dibayar(cursor, id_servis))
+        return (transaksi, sparepart, total_sparepart, total_biaya,
+                bayar, info_garansi(transaksi))
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+@nota_bp.route("/cek-nota", methods=["GET", "POST"])
+def cek():
+    """Cek status servis untuk pelanggan, tanpa login.
+
+    Nomor nota saja tidak cukup: nomor telepon pelanggan harus cocok,
+    supaya nota orang lain tidak bisa diintip.
+    """
+    transaksi = None
+    sparepart = []
+    total_sparepart = total_biaya = Decimal("0.00")
+    bayar = garansi = None
+    kode_nota = ""
+    no_telepon = ""
+
+    if request.method == "POST":
+        kode_nota = request.form.get("kode_nota", "").strip()
+        no_telepon = request.form.get("no_telepon", "").strip()
+        # Terima format "3", "#3", maupun "NOTA #3".
+        angka = _hanya_angka(kode_nota)
+        id_servis = int(angka) if angka else None
+
+        if not id_servis or not _hanya_angka(no_telepon):
+            flash("Isi nomor nota dan nomor telepon yang terdaftar.", "danger")
+        else:
+            try:
+                hasil = _ambil_nota(id_servis)
+            except Exception as error:
+                print(f"Gagal mengecek nota: {error}")
+                flash("Pengecekan gagal. Coba lagi sebentar lagi.", "danger")
+                hasil = (None, [], Decimal("0.00"), Decimal("0.00"), None, None)
+
+            kandidat = hasil[0]
+            if kandidat and _hanya_angka(kandidat["no_telepon"]) == \
+                    _hanya_angka(no_telepon):
+                (transaksi, sparepart, total_sparepart, total_biaya,
+                 bayar, garansi) = hasil
+            else:
+                # Pesan yang sama untuk nota tidak ada / telepon salah.
+                flash("Nota tidak ditemukan. Periksa nomor nota dan nomor "
+                      "telepon yang terdaftar.", "danger")
+
+    return render_template(
+        "nota/cek.html",
+        transaksi=transaksi,
+        sparepart_digunakan=sparepart,
+        total_sparepart=total_sparepart,
+        total_biaya=total_biaya,
+        bayar=bayar,
+        garansi=garansi,
+        kode_nota=kode_nota,
+        no_telepon=no_telepon,
+    )
+
+
+@nota_bp.route("/transaksi/detail/<int:id>/nota")
+def cetak(id):
+    """Nota siap cetak untuk admin yang sudah login."""
+    try:
+        (transaksi, sparepart, total_sparepart, total_biaya,
+         bayar, garansi) = _ambil_nota(id)
+    except Exception as error:
+        print(f"Gagal membuka nota: {error}")
+        return "Nota tidak bisa dibuka. Periksa koneksi database.", 500
+
+    if transaksi is None:
+        flash("Transaksi servis tidak ditemukan!", "warning")
+        return redirect(url_for("transaksi.index"))
+
+    return render_template(
+        "nota/cetak.html",
+        transaksi=transaksi,
+        sparepart_digunakan=sparepart,
+        total_sparepart=total_sparepart,
+        total_biaya=total_biaya,
+        bayar=bayar,
+        garansi=garansi,
+    )

@@ -1,0 +1,85 @@
+
+{% extends "base.html" %}
+
+{% block title %}Tambah Perangkat | FixPoint{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <h2>Tambah Perangkat</h2>
+    <p>Daftarkan HP atau laptop milik pelanggan.</p>
+</div>
+
+<div class="panel-card form-card">
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+            <label class="form-label" for="id_pelanggan">Pemilik Perangkat</label>
+
+            <select name="id_pelanggan" id="id_pelanggan" class="form-select" required>
+                <option value="">-- Pilih Pelanggan --</option>
+
+                {% for p in pelanggan %}
+                <option value="{{ p.id_pelanggan }}">
+                    {{ p.nama }} - {{ p.no_telepon }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="jenis_perangkat">Jenis Perangkat</label>
+
+            <select name="jenis_perangkat" id="jenis_perangkat" class="form-select" required>
+                <option value="HP">HP</option>
+                <option value="Laptop">Laptop</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="merek">Merek</label>
+            <input type="text" name="merek" id="merek"
+                   class="form-control"
+                   placeholder="Contoh: Samsung, Xiaomi, ASUS"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="model">Model Perangkat</label>
+            <input type="text" name="model" id="model"
+                   class="form-control"
+                   placeholder="Contoh: Galaxy A15"
+                   required>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="nomor_seri">Nomor Seri / IMEI</label>
+            <input type="text" name="nomor_seri" id="nomor_seri"
+                   class="form-control"
+                   placeholder="Opsional">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="kelengkapan">Kelengkapan Perangkat</label>
+            <textarea name="kelengkapan" id="kelengkapan"
+                      class="form-control"
+                      rows="3"
+                      placeholder="Contoh: Unit HP saja, tanpa charger"></textarea>
+        </div>
+        <div class="form-actions">
+
+        <button type="submit" class="btn btn-primary">
+            Simpan Perangkat
+        </button>
+
+        <a href="{{ url_for('perangkat.index') }}"
+           class="btn btn-outline-secondary">Kembali</a>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Pelanggan | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Pelanggan</h2><p>Kontak pemilik perangkat yang pernah servis di FixPoint.</p></div>
+    <a href="{{ url_for('pelanggan.tambah') }}" class="btn btn-primary"><span class="plus-sign">+</span> Tambah Pelanggan</a>
+</div>
+
+<section class="panel-card">
+    {{ ui.searchbar(url_for('pelanggan.index'), keyword, 'Cari nama atau nomor telepon…') }}
+    {% if pelanggan %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Pelanggan</th><th>No. Telepon</th><th>Alamat</th><th class="text-end">Aksi</th></tr></thead>
+            <tbody>
+                {% for p in pelanggan %}
+                <tr>
+                    <td>{{ ui.who(p.nama, 'ID #' ~ p.id_pelanggan) }}</td>
+                    <td class="mono text-nowrap">{{ p.no_telepon }}</td>
+                    <td class="text-muted">{{ p.alamat or '—' }}</td>
+                    <td class="text-end">{{ ui.actions(url_for('pelanggan.edit', id=p.id_pelanggan),
+                        url_for('pelanggan.hapus', id=p.id_pelanggan), 'pelanggan ' ~ p.nama) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-foot">Menampilkan <strong>{{ pelanggan|length }}</strong> pelanggan{% if keyword %} untuk “{{ keyword }}”{% endif %}.</p>
+    {% else %}
+    {% if keyword %}
+    {{ ui.empty('Tidak ada pelanggan yang cocok',
+                'Tidak ada hasil untuk kata kunci "' ~ keyword ~ '". Coba kata kunci lain.',
+                url_for('pelanggan.index'), 'Lihat Semua') }}
+    {% else %}
+    {{ ui.empty('Belum ada pelanggan', 'Tambahkan pelanggan pertama, lalu daftarkan perangkatnya.',
+                url_for('pelanggan.tambah'), '+ Tambah Pelanggan') }}
+    {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

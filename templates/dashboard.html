@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Dashboard</h2>
+        <p>Ringkasan servis HP dan laptop hari ini — antrean, data, dan jalan pintas kerja.</p>
+    </div>
+{% if boleh('transaksi_kelola') %}
+    <a href="{{ url_for('transaksi.tambah') }}" class="btn btn-primary">
+        <span class="plus-sign">+</span> Terima Servis
+    </a>
+    {% endif %}
+</div>
+
+{# KPI menyatu satu strip, bukan kartu-kartu lepas. Data dari route dashboard (tidak diubah). #}
+<section class="kpi-strip" aria-label="Ringkasan data">
+    <a class="kpi" href="{{ url_for('transaksi.index') }}">
+        <span class="kpi-label">Transaksi servis</span>
+        <strong>{{ data.servis }}</strong>
+        <small>seluruh transaksi tercatat</small>
+    </a>
+    <a class="kpi" href="{{ url_for('pelanggan.index') }}">
+        <span class="kpi-label">Pelanggan</span>
+        <strong>{{ data.pelanggan }}</strong>
+        <small>pelanggan terdaftar</small>
+    </a>
+    <a class="kpi" href="{{ url_for('perangkat.index') }}">
+        <span class="kpi-label">Perangkat</span>
+        <strong>{{ data.perangkat }}</strong>
+        <small>unit pernah masuk</small>
+    </a>
+    <a class="kpi" href="{{ url_for('teknisi.index') }}">
+        <span class="kpi-label">Teknisi</span>
+        <strong>{{ data.teknisi }}</strong>
+        <small>teknisi terdaftar</small>
+    </a>
+    <a class="kpi" href="{{ url_for('sparepart.index') }}">
+        <span class="kpi-label">Jenis sparepart</span>
+        <strong>{{ data.sparepart }}</strong>
+        <small>item di persediaan</small>
+    </a>
+</section>
+
+{% if stok_menipis %}
+<section class="panel-card stok-alert" aria-label="Peringatan stok menipis">
+    <div class="panel-head">
+        <div><h3>⚠ Stok sparepart menipis</h3>
+        <p>{{ stok_menipis|length }} item sudah menyentuh stok minimum — segera pesan ulang.</p></div>
+        {% if boleh('sparepart') %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('sparepart.index') }}">Lihat sparepart</a>{% endif %}
+    </div>
+    <ul class="stok-alert-list">
+        {% for item in stok_menipis %}
+        <li><strong>{{ item.nama_sparepart }}</strong>
+            <span>sisa {{ item.stok }} {{ item.satuan or '' }} (minimum {{ item.stok_minimum }})</span></li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+<div class="section-head">
+    <div>
+        <h3>Papan antrean</h3>
+        <p>Klik kartu untuk membuka detail servis.</p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('transaksi.index') }}">Semua transaksi</a>
+</div>
+
+{# Board diisi app.js dari halaman transaksi yang sudah ada — tanpa endpoint/backend baru. #}
+<section class="board" id="queueBoard" data-source="{{ url_for('transaksi.index') }}"
+         aria-label="Antrean servis berdasarkan status">
+    <div class="board-loading">Memuat antrean…</div>
+</section>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-7">
+        <section class="panel-card h-100">
+            <div class="panel-head">
+                <div><h3>Alur kerja servis</h3><p>Urutan pencatatan dari unit masuk sampai laporan.</p></div>
+            </div>
+            <ol class="flow">
+{% if boleh('pelanggan') %}<li><a href="{{ url_for('pelanggan.tambah') }}"><b>1</b><span><strong>Catat pelanggan</strong><small>Nama dan nomor telepon pemilik unit</small></span></a></li>{% endif %}
+                {% if boleh('perangkat') %}<li><a href="{{ url_for('perangkat.tambah') }}"><b>2</b><span><strong>Daftarkan perangkat</strong><small>Jenis, merek, model, nomor seri</small></span></a></li>{% endif %}
+                {% if boleh('transaksi_kelola') %}<li><a href="{{ url_for('transaksi.tambah') }}"><b>3</b><span><strong>Terima servis</strong><small>Keluhan, teknisi, estimasi selesai</small></span></a></li>{% endif %}
+                {% if boleh('laporan') %}<li><a href="{{ url_for('laporan.index') }}"><b>4</b><span><strong>Pantau laporan</strong><small>Rekap periode, ekspor Excel/PDF</small></span></a></li>{% endif %}
+            </ol>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="panel-card h-100">
+            <div class="panel-head">
+                <div><h3>Jalan pintas</h3><p>Yang paling sering dibuka di meja depan.</p></div>
+            </div>
+            <div class="quick-grid">
+                <a href="{{ url_for('transaksi.index', keyword='Menunggu') }}">Menunggu<small>belum dikerjakan</small></a>
+                <a href="{{ url_for('transaksi.index', keyword='Diproses') }}">Diproses<small>sedang di meja teknisi</small></a>
+                <a href="{{ url_for('transaksi.index', keyword='Selesai') }}">Selesai<small>siap diambil pemilik</small></a>
+{% if boleh('sparepart') %}<a href="{{ url_for('sparepart.index') }}">Stok sparepart<small>cek yang menipis</small></a>{% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

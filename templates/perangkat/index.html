@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Perangkat | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Perangkat</h2><p>Unit milik pelanggan yang pernah atau sedang diservis.</p></div>
+    <a href="{{ url_for('perangkat.tambah') }}" class="btn btn-primary"><span class="plus-sign">+</span> Tambah Perangkat</a>
+</div>
+
+<section class="panel-card">
+    {{ ui.searchbar(url_for('perangkat.index'), keyword, 'Cari merek, model, atau pemilik…') }}
+    {% if perangkat %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Perangkat</th><th>Pemilik</th><th>Jenis</th><th>Nomor Seri</th><th class="text-end">Aksi</th></tr></thead>
+            <tbody>
+                {% for p in perangkat %}
+                <tr>
+                    <td><strong>{{ p.merek }} {{ p.model }}</strong>
+                        <small class="d-block text-muted">ID #{{ p.id_perangkat }}</small></td>
+                    <td>{{ ui.who(p.nama_pelanggan) }}</td>
+                    <td><span class="tag">{{ p.jenis_perangkat }}</span></td>
+                    <td class="mono">{{ p.nomor_seri or '—' }}</td>
+                    <td class="text-end">{{ ui.actions(url_for('perangkat.edit', id=p.id_perangkat),
+                        url_for('perangkat.hapus', id=p.id_perangkat), 'perangkat ' ~ p.merek ~ ' ' ~ p.model) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-foot">Menampilkan <strong>{{ perangkat|length }}</strong> perangkat{% if keyword %} untuk “{{ keyword }}”{% endif %}.</p>
+    {% else %}
+    {% if keyword %}
+    {{ ui.empty('Tidak ada perangkat yang cocok',
+                'Tidak ada hasil untuk kata kunci "' ~ keyword ~ '". Coba kata kunci lain.',
+                url_for('perangkat.index'), 'Lihat Semua') }}
+    {% else %}
+    {{ ui.empty('Belum ada perangkat', 'Daftarkan perangkat pelanggan sebelum menerima servis.',
+                url_for('perangkat.tambah'), '+ Tambah Perangkat') }}
+    {% endif %}
+    {% endif %}
+</section>
+{% endblock %}
