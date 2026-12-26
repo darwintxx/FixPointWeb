@@ -789,3 +789,10 @@ a.kpi:hover { background: var(--panel-2); color: inherit; }
 /* Tabel lebar (mis. Kelola Pengguna) tetap di dalam panel */
 .table-responsive { overflow-x: auto; }
 .data-table td, .data-table th { white-space: normal; overflow-wrap: anywhere; }
+
+/* Tabel Kelola Pengguna: kontrol tidak terpotong */
+.pengguna-table { min-width: 640px; }
+.pengguna-table select { min-width: 112px; }
+.pengguna-table input[type="password"] { min-width: 132px; }
+.pengguna-table .btn { white-space: nowrap; overflow-wrap: normal; }
+.pengguna-table .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
