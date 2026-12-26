@@ -793,7 +793,17 @@ a.kpi:hover { background: var(--panel-2); color: inherit; }
 .detail-actions form { margin: 0; }
 .detail-actions .spacer { flex: 1; }
 @media (max-width: 640px) {
-  .detail-actions .btn { flex: 1 1 auto; }
+  .detail-head { width: 100%; }
+  .detail-actions {
+    width: 100%; display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; align-items: stretch;
+  }
+  .detail-actions .spacer { display: none; }
+  .detail-actions .btn, .detail-actions form .btn { width: 100%; }
+  .detail-actions form { display: contents; }
+  .detail-actions > .status-pill, .detail-actions > .tag {
+    align-self: center; justify-self: start;
+  }
 }
 
 /* Tabel lebar (mis. Kelola Pengguna) tetap di dalam panel */
