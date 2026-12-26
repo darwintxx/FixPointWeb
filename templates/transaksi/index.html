@@ -47,6 +47,8 @@
                     data-owner="{{ t.nama_pelanggan }}"
                     data-teknisi="{{ t.nama_teknisi }}"
                     data-date="{{ t.tanggal_masuk }}"
+                    data-estimasi="{{ t.estimasi_selesai or '' }}"
+                    data-jenis="{{ t.jenis_perangkat }}"
                     data-href="{{ url_for('transaksi.detail', id=t.id_servis) }}">
                     <td class="mono text-muted">#{{ t.id_servis }}</td>
                     <td>

@@ -60,3 +60,14 @@ bukan dari bayangan atau gradasi.
 - Cetak nota selalu di kertas putih dengan teks gelap, apa pun tema layar.
 - Kontras teks kecil minimal WCAG AA; teks redup dinaikkan dari token
   Linear mentah bila perlu.
+
+## Dashboard (referensi Tasker)
+
+Layout dashboard mengikuti referensi Tasker: sapaan + judul besar, 4 kartu
+KPI status, strip data pendukung, chart aktivitas 14 hari, donut status,
+panel "Pelanggan & proses servis" (pengganti alur kerja + jalan pintas),
+dan panel "Perlu perhatian" (stok menipis + menunggu paling lama).
+Tema terang light monochrome (putih/abu/hitam, kartu radius 16px, tombol
+utama hitam); tema gelap layout sama versi Linear indigo. Semua angka
+dihitung dari data transaksi asli di halaman transaksi — tidak ada
+persentase naik/turun karangan. CSS dashboard berawalan `dash-*`.

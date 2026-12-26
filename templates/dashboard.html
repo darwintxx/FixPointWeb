@@ -2,101 +2,137 @@
 {% block title %}Dashboard | FixPoint{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h2>Dashboard</h2>
-        <p>Ringkasan servis HP dan laptop hari ini — antrean, data, dan jalan pintas kerja.</p>
+{# Dashboard ala referensi Tasker, data asli FixPoint.
+   Angka status/chart/donut/daftar pelanggan diisi app.js dari halaman
+   transaksi yang sudah ada (baris [data-job]) — tanpa endpoint baru. #}
+<div class="dash" id="dash" data-source="{{ url_for('transaksi.index') }}">
+
+    <div class="dash-head">
+        <div class="dash-head-copy">
+            <p class="dash-greeting">Halo{% if session.get('nama_pengguna') %}, {{ session.get('nama_pengguna') }}{% endif %}</p>
+            <h2>Ringkasan servis hari ini</h2>
+            <p class="dash-sub">Pantau antrean, proses pengerjaan, dan unit yang siap diambil.</p>
+        </div>
+        <div class="dash-head-actions">
+            <span class="dash-range" id="dashRange">Semua transaksi tercatat</span>
+            {% if boleh('transaksi_kelola') %}
+            <a href="{{ url_for('transaksi.tambah') }}" class="btn btn-primary dash-cta">
+                <span class="plus-sign">+</span> Terima Servis
+            </a>
+            {% endif %}
+        </div>
     </div>
-{% if boleh('transaksi_kelola') %}
-    <a href="{{ url_for('transaksi.tambah') }}" class="btn btn-primary">
-        <span class="plus-sign">+</span> Terima Servis
-    </a>
-    {% endif %}
-</div>
 
-{# KPI menyatu satu strip, bukan kartu-kartu lepas. Data dari route dashboard (tidak diubah). #}
-<section class="kpi-strip" aria-label="Ringkasan data">
-    <a class="kpi" href="{{ url_for('transaksi.index') }}">
-        <span class="kpi-label">Transaksi servis</span>
-        <strong>{{ data.servis }}</strong>
-        <small>seluruh transaksi tercatat</small>
-    </a>
-    <a class="kpi" href="{{ url_for('pelanggan.index') if boleh('pelanggan') else url_for('dashboard') }}">
-        <span class="kpi-label">Pelanggan</span>
-        <strong>{{ data.pelanggan }}</strong>
-        <small>pelanggan terdaftar</small>
-    </a>
-    <a class="kpi" href="{{ url_for('perangkat.index') if boleh('perangkat') else url_for('dashboard') }}">
-        <span class="kpi-label">Perangkat</span>
-        <strong>{{ data.perangkat }}</strong>
-        <small>unit pernah masuk</small>
-    </a>
-    <a class="kpi" href="{{ url_for('teknisi.index') if boleh('teknisi') else url_for('dashboard') }}">
-        <span class="kpi-label">Teknisi</span>
-        <strong>{{ data.teknisi }}</strong>
-        <small>teknisi terdaftar</small>
-    </a>
-    <a class="kpi" href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}">
-        <span class="kpi-label">Jenis sparepart</span>
-        <strong>{{ data.sparepart }}</strong>
-        <small>item di persediaan</small>
-    </a>
-</section>
+    <section class="dash-kpis" aria-label="Ringkasan status servis">
+        <a class="dash-kpi" href="{{ url_for('transaksi.index') }}">
+            <span class="dash-kpi-top"><span>Total transaksi</span><span class="dash-kpi-icon" aria-hidden="true">◎</span></span>
+            <strong data-kpi="total">{{ data.servis }}</strong>
+            <small data-kpi-note="total">seluruh transaksi tercatat</small>
+            <span class="dash-strip" data-strip="total" aria-hidden="true"></span>
+        </a>
+        <a class="dash-kpi" href="{{ url_for('transaksi.index', keyword='Selesai') }}">
+            <span class="dash-kpi-top"><span>Selesai</span><span class="dash-kpi-icon" aria-hidden="true">✓</span></span>
+            <strong data-kpi="selesai">—</strong>
+            <small data-kpi-note="selesai">memuat data servis…</small>
+            <span class="dash-strip" data-strip="selesai" aria-hidden="true"></span>
+        </a>
+        <a class="dash-kpi" href="{{ url_for('transaksi.index', keyword='Diproses') }}">
+            <span class="dash-kpi-top"><span>Sedang diproses</span><span class="dash-kpi-icon" aria-hidden="true">◐</span></span>
+            <strong data-kpi="proses">—</strong>
+            <small data-kpi-note="proses">termasuk menunggu sparepart</small>
+            <span class="dash-strip" data-strip="proses" aria-hidden="true"></span>
+        </a>
+        <a class="dash-kpi" href="{{ url_for('transaksi.index', keyword='Menunggu') }}">
+            <span class="dash-kpi-top"><span>Menunggu</span><span class="dash-kpi-icon" aria-hidden="true">○</span></span>
+            <strong data-kpi="menunggu">—</strong>
+            <small data-kpi-note="menunggu">belum dikerjakan</small>
+            <span class="dash-strip" data-strip="menunggu" aria-hidden="true"></span>
+        </a>
+    </section>
 
-{% if stok_menipis %}
-<section class="panel-card stok-alert" aria-label="Peringatan stok menipis">
-    <div class="panel-head">
-        <div><h3>Stok sparepart menipis</h3>
-        <p>{{ stok_menipis|length }} item sudah menyentuh stok minimum — segera pesan ulang.</p></div>
-        {% if boleh('sparepart') %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}">Lihat sparepart</a>{% endif %}
-    </div>
-    <ul class="stok-alert-list">
-        {% for item in stok_menipis %}
-        <li><strong>{{ item.nama_sparepart }}</strong>
-            <span>sisa {{ item.stok }} {{ item.satuan or '' }} (minimum {{ item.stok_minimum }})</span></li>
-        {% endfor %}
-    </ul>
-</section>
-{% endif %}
+    <p class="dash-meta" aria-label="Data pendukung">
+        <a href="{{ url_for('pelanggan.index') if boleh('pelanggan') else url_for('dashboard') }}"><strong>{{ data.pelanggan }}</strong> pelanggan</a>
+        <span aria-hidden="true">·</span>
+        <a href="{{ url_for('perangkat.index') if boleh('perangkat') else url_for('dashboard') }}"><strong>{{ data.perangkat }}</strong> perangkat</a>
+        <span aria-hidden="true">·</span>
+        <a href="{{ url_for('teknisi.index') if boleh('teknisi') else url_for('dashboard') }}"><strong>{{ data.teknisi }}</strong> teknisi</a>
+        <span aria-hidden="true">·</span>
+        <a href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}"><strong>{{ data.sparepart }}</strong> jenis sparepart</a>
+    </p>
 
-<div class="section-head">
-    <div>
-        <h3>Papan antrean</h3>
-        <p>Klik kartu untuk membuka detail servis.</p>
-    </div>
-    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('transaksi.index') }}">Semua transaksi</a>
-</div>
-
-{# Board diisi app.js dari halaman transaksi yang sudah ada — tanpa endpoint/backend baru. #}
-<section class="board" id="queueBoard" data-source="{{ url_for('transaksi.index') }}"
-         aria-label="Antrean servis berdasarkan status">
-    <div class="board-loading">Memuat antrean…</div>
-</section>
-
-<div class="row g-3 mt-1">
-    <div class="col-lg-7">
-        <section class="panel-card h-100">
-            <div class="panel-head">
-                <div><h3>Alur kerja servis</h3><p>Urutan pencatatan dari unit masuk sampai laporan.</p></div>
+    <div class="dash-grid">
+        <section class="dash-panel dash-activity" aria-label="Aktivitas servis">
+            <div class="dash-panel-head">
+                <div>
+                    <h3>Aktivitas servis</h3>
+                    <p>Transaksi masuk per tanggal, 14 hari terakhir.</p>
+                </div>
+                <span class="dash-panel-tag" id="dashActivityRange">14 hari terakhir</span>
             </div>
-            <ol class="flow">
-{% if boleh('pelanggan') %}<li><a href="{{ url_for('pelanggan.tambah') }}"><b>1</b><span><strong>Catat pelanggan</strong><small>Nama dan nomor telepon pemilik unit</small></span></a></li>{% endif %}
-                {% if boleh('perangkat') %}<li><a href="{{ url_for('perangkat.tambah') }}"><b>2</b><span><strong>Daftarkan perangkat</strong><small>Jenis, merek, model, nomor seri</small></span></a></li>{% endif %}
-                {% if boleh('transaksi_kelola') %}<li><a href="{{ url_for('transaksi.tambah') }}"><b>3</b><span><strong>Terima servis</strong><small>Keluhan, teknisi, estimasi selesai</small></span></a></li>{% endif %}
-                {% if boleh('laporan') %}<li><a href="{{ url_for('laporan.index') }}"><b>4</b><span><strong>Pantau laporan</strong><small>Rekap periode, ekspor Excel/PDF</small></span></a></li>{% endif %}
-            </ol>
+            <div class="dash-chart" id="dashActivity">
+                <p class="dash-empty">Memuat aktivitas…</p>
+            </div>
         </section>
-    </div>
-    <div class="col-lg-5">
-        <section class="panel-card h-100">
-            <div class="panel-head">
-                <div><h3>Jalan pintas</h3><p>Yang paling sering dibuka di meja depan.</p></div>
+
+        <section class="dash-panel dash-status-panel" aria-label="Servis berdasarkan status">
+            <div class="dash-panel-head">
+                <div>
+                    <h3>Servis berdasarkan status</h3>
+                    <p>Sebaran seluruh transaksi tercatat.</p>
+                </div>
             </div>
-            <div class="quick-grid">
-                <a href="{{ url_for('transaksi.index', keyword='Menunggu') }}">Menunggu<small>belum dikerjakan</small></a>
-                <a href="{{ url_for('transaksi.index', keyword='Diproses') }}">Diproses<small>sedang di meja teknisi</small></a>
-                <a href="{{ url_for('transaksi.index', keyword='Selesai') }}">Selesai<small>siap diambil pemilik</small></a>
-{% if boleh('sparepart') %}<a href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}">Stok sparepart<small>cek yang menipis</small></a>{% endif %}
+            <div class="dash-donut-wrap">
+                <div class="dash-donut" id="dashDonut" role="img" aria-label="Diagram status servis">
+                    <span class="dash-donut-center"><strong id="dashDonutTotal">{{ data.servis }}</strong><small>transaksi</small></span>
+                </div>
+                <ul class="dash-legend" id="dashLegend">
+                    <li class="dash-empty">Memuat status…</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="dash-panel dash-customers" aria-label="Pelanggan dan proses servis">
+            <div class="dash-panel-head">
+                <div>
+                    <h3>Pelanggan &amp; proses servis</h3>
+                    <p>Servis aktif dan terbaru, dari unit masuk sampai diambil.</p>
+                </div>
+                <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('transaksi.index') }}">Semua transaksi</a>
+            </div>
+            <div class="dash-customer-list" id="dashCustomers">
+                <p class="dash-empty">Memuat daftar pelanggan…</p>
+            </div>
+        </section>
+
+        <section class="dash-panel dash-attention" aria-label="Perlu perhatian">
+            <div class="dash-panel-head">
+                <div>
+                    <h3>Perlu perhatian</h3>
+                    <p>Stok menipis dan servis yang menunggu.</p>
+                </div>
+                {% if boleh('sparepart') %}
+                <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('sparepart.index') }}">Lihat sparepart</a>
+                {% endif %}
+            </div>
+
+            {% if stok_menipis %}
+            <h4 class="dash-attention-title">Stok sparepart menipis</h4>
+            <ul class="dash-attention-list">
+                {% for item in stok_menipis %}
+                <li>
+                    <span><strong>{{ item.nama_sparepart }}</strong>
+                    <small>sudah menyentuh stok minimum, segera pesan ulang</small></span>
+                    <span class="dash-attention-badge">sisa {{ item.stok }} {{ item.satuan or '' }} / min {{ item.stok_minimum }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="dash-empty">Tidak ada stok sparepart yang menipis.</p>
+            {% endif %}
+
+            <h4 class="dash-attention-title">Menunggu paling lama</h4>
+            <div id="dashWaiting">
+                <p class="dash-empty">Memuat antrean menunggu…</p>
             </div>
         </section>
     </div>
