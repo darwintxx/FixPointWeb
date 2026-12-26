@@ -46,7 +46,7 @@
 {% if stok_menipis %}
 <section class="panel-card stok-alert" aria-label="Peringatan stok menipis">
     <div class="panel-head">
-        <div><h3>⚠ Stok sparepart menipis</h3>
+        <div><h3>Stok sparepart menipis</h3>
         <p>{{ stok_menipis|length }} item sudah menyentuh stok minimum — segera pesan ulang.</p></div>
         {% if boleh('sparepart') %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}">Lihat sparepart</a>{% endif %}
     </div>

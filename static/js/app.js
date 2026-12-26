@@ -120,9 +120,9 @@ async function initQueueBoard() {
   if (!board) return;
 
   const columns = [
-    { title: "Menunggu", statuses: ["Menunggu"], color: "#d97706" },
-    { title: "Diproses", statuses: ["Diproses", "Menunggu Sparepart"], color: "#2563eb" },
-    { title: "Selesai", statuses: ["Selesai"], color: "#16a34a" },
+    { title: "Menunggu", statuses: ["Menunggu"], color: "#d9a13b" },
+    { title: "Diproses", statuses: ["Diproses", "Menunggu Sparepart"], color: "#5e6ad2" },
+    { title: "Selesai", statuses: ["Selesai"], color: "#4caf76" },
   ];
 
   try {
