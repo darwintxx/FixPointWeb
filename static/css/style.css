@@ -785,3 +785,7 @@ a.kpi:hover { background: var(--panel-2); color: inherit; }
 @media (max-width: 640px) {
   .detail-actions .btn { flex: 1 1 auto; }
 }
+
+/* Tabel lebar (mis. Kelola Pengguna) tetap di dalam panel */
+.table-responsive { overflow-x: auto; }
+.data-table td, .data-table th { white-space: normal; overflow-wrap: anywhere; }

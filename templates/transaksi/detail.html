@@ -319,6 +319,10 @@
             <p class="text-muted small-note">{{ garansi.label }}</p>
 
             <hr>
+            {% if status in ['Diambil', 'Dibatalkan'] %}
+            <h4 class="subhead">Status final</h4>
+            <p class="text-muted small-note">Transaksi sudah {{ status|lower }} dan tidak dapat diubah lagi.</p>
+            {% else %}
             <h4 class="subhead">Ubah status</h4>
             <form method="POST" class="status-form status-form-stack"
                   action="{{ url_for('transaksi.update_status', id=transaksi.id_servis) }}">
@@ -333,6 +337,7 @@
                 <button class="btn btn-primary w-100" type="submit">Simpan status</button>
                 <small class="text-muted">Setelah disimpan, kamu kembali ke daftar transaksi.</small>
             </form>
+            {% endif %}
         </section>
     </aside>
 </div>

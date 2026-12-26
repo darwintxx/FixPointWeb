@@ -21,22 +21,22 @@
         <strong>{{ data.servis }}</strong>
         <small>seluruh transaksi tercatat</small>
     </a>
-    <a class="kpi" href="{{ url_for('pelanggan.index') }}">
+    <a class="kpi" href="{{ url_for('pelanggan.index') if boleh('pelanggan') else url_for('dashboard') }}">
         <span class="kpi-label">Pelanggan</span>
         <strong>{{ data.pelanggan }}</strong>
         <small>pelanggan terdaftar</small>
     </a>
-    <a class="kpi" href="{{ url_for('perangkat.index') }}">
+    <a class="kpi" href="{{ url_for('perangkat.index') if boleh('perangkat') else url_for('dashboard') }}">
         <span class="kpi-label">Perangkat</span>
         <strong>{{ data.perangkat }}</strong>
         <small>unit pernah masuk</small>
     </a>
-    <a class="kpi" href="{{ url_for('teknisi.index') }}">
+    <a class="kpi" href="{{ url_for('teknisi.index') if boleh('teknisi') else url_for('dashboard') }}">
         <span class="kpi-label">Teknisi</span>
         <strong>{{ data.teknisi }}</strong>
         <small>teknisi terdaftar</small>
     </a>
-    <a class="kpi" href="{{ url_for('sparepart.index') }}">
+    <a class="kpi" href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}">
         <span class="kpi-label">Jenis sparepart</span>
         <strong>{{ data.sparepart }}</strong>
         <small>item di persediaan</small>
@@ -48,7 +48,7 @@
     <div class="panel-head">
         <div><h3>⚠ Stok sparepart menipis</h3>
         <p>{{ stok_menipis|length }} item sudah menyentuh stok minimum — segera pesan ulang.</p></div>
-        {% if boleh('sparepart') %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('sparepart.index') }}">Lihat sparepart</a>{% endif %}
+        {% if boleh('sparepart') %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}">Lihat sparepart</a>{% endif %}
     </div>
     <ul class="stok-alert-list">
         {% for item in stok_menipis %}
@@ -96,7 +96,7 @@
                 <a href="{{ url_for('transaksi.index', keyword='Menunggu') }}">Menunggu<small>belum dikerjakan</small></a>
                 <a href="{{ url_for('transaksi.index', keyword='Diproses') }}">Diproses<small>sedang di meja teknisi</small></a>
                 <a href="{{ url_for('transaksi.index', keyword='Selesai') }}">Selesai<small>siap diambil pemilik</small></a>
-{% if boleh('sparepart') %}<a href="{{ url_for('sparepart.index') }}">Stok sparepart<small>cek yang menipis</small></a>{% endif %}
+{% if boleh('sparepart') %}<a href="{{ url_for('sparepart.index') if boleh('sparepart') else url_for('dashboard') }}">Stok sparepart<small>cek yang menipis</small></a>{% endif %}
             </div>
         </section>
     </div>

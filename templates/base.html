@@ -28,7 +28,7 @@
     'pelanggan': 'Pelanggan', 'perangkat': 'Perangkat', 'teknisi': 'Teknisi',
     'transaksi': 'Transaksi Servis', 'sparepart': 'Sparepart', 'laporan': 'Laporan',
     'auth': 'Kelola Pengguna'
-}.get(request.blueprint, 'Dashboard') %}
+}.get(request.blueprint, 'Hasil Pencarian' if request.endpoint == 'cari' else 'Dashboard') %}
 {% set nav_items = [
     ('/', 'Dashboard', none, '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>', 'dashboard'),
     (url_for('transaksi.index'), 'Transaksi Servis', 'transaksi', '<path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z"/>', 'transaksi_lihat'),
