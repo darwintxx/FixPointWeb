@@ -23,6 +23,15 @@
     --accent: #5e6ad2;
     --accent-hover: #4f5bbd;
     --accent-soft: #eceefb;
+    /* Tombol utama/tambah tema terang: hitam seperti dashboard Tasker,
+       sama di semua halaman. */
+    --btn-bg: #17181c;
+    --btn-bg-hover: #000000;
+    --stage-menunggu: #ea7a1f;
+    --stage-sparepart: #d97706;
+    --stage-diproses: #5e6ad2;
+    --stage-selesai: #22a35a;
+    --stage-diambil: #0f766e;
     --success: #1c6b3c;
     --success-bg: #e2f2e7;
     --warning: #8a5a08;
@@ -63,6 +72,13 @@
     --accent: #5e6ad2;
     --accent-hover: #4f5bbd;
     --accent-soft: #262a45;
+    --btn-bg: #5e6ad2;
+    --btn-bg-hover: #4f5bbd;
+    --stage-menunggu: #f59e0b;
+    --stage-sparepart: #fbbf24;
+    --stage-diproses: #8b94e8;
+    --stage-selesai: #4caf76;
+    --stage-diambil: #2dd4bf;
     --success: #5cc98a;
     --success-bg: #173324;
     --warning: #e3b341;
@@ -266,8 +282,8 @@ button, input, select, textarea { font: inherit; }
 }
 .btn:active { transform: translateY(1px); }
 .btn[disabled] { opacity: .65; cursor: wait; transform: none; }
-.btn-primary { color: #fff !important; background: var(--primary) !important; border-color: var(--primary) !important; }
-.btn-primary:hover { background: var(--primary-hover) !important; border-color: var(--primary-hover) !important; }
+.btn-primary { color: #fff !important; background: var(--btn-bg) !important; border-color: var(--btn-bg) !important; }
+.btn-primary:hover { background: var(--btn-bg-hover) !important; border-color: var(--btn-bg-hover) !important; }
 .btn-accent { color: #fff !important; background: var(--accent) !important; border-color: var(--accent) !important; }
 .btn-accent:hover { background: var(--accent-hover) !important; border-color: var(--accent-hover) !important; }
 .btn-dark { color: var(--ink) !important; background: var(--panel-2) !important; border-color: var(--line) !important; }
@@ -871,10 +887,10 @@ a.kpi:hover { background: var(--panel-2); color: inherit; }
     font-size: 12.5px; font-weight: 600; white-space: nowrap;
 }
 html:not([data-theme="dark"]) .dash-cta {
-    background: #17181c !important; border-color: #17181c !important; color: #fff !important;
+    background: var(--btn-bg) !important; border-color: var(--btn-bg) !important; color: #fff !important;
 }
 html:not([data-theme="dark"]) .dash-cta:hover {
-    background: #2c2d33 !important; border-color: #2c2d33 !important;
+    background: var(--btn-bg-hover) !important; border-color: var(--btn-bg-hover) !important;
 }
 .dash-cta { border-radius: 10px; min-height: 40px; padding-inline: 16px; }
 
@@ -1036,16 +1052,35 @@ html:not([data-theme="dark"]) .dash-cta:hover {
     content: ""; position: absolute; left: 12.5%; right: 12.5%; top: 5px;
     border-top: 2px solid var(--line);
 }
+/* Garis proses yang sudah dilewati hijau, sepanjang tahap saat ini. */
+.dash-steps::after {
+    content: ""; position: absolute; left: 12.5%; top: 5px; width: 0;
+    border-top: 2px solid var(--stage-selesai);
+}
+.dash-steps[data-stage="2"]::after { width: 25%; }
+.dash-steps[data-stage="3"]::after { width: 50%; }
+.dash-steps[data-stage="4"]::after { width: 75%; }
 .dash-step { position: relative; display: grid; justify-items: center; gap: 5px; }
 .dash-step i {
     width: 11px; height: 11px; border-radius: 50%; z-index: 1;
     background: var(--panel); border: 2px solid var(--line);
 }
-.dash-step.done i { background: var(--ink); border-color: var(--ink); }
-[data-theme="dark"] .dash-step.done i { background: var(--primary); border-color: var(--primary); }
-.dash-step.now i { box-shadow: 0 0 0 3px var(--primary-soft); }
+/* Tahap yang sudah dilewati hijau; tahap saat ini warna statusnya:
+   Menunggu oranye, Diproses indigo, Menunggu Sparepart kuning,
+   Selesai hijau, Diambil hijau toska. Belum dilewati tetap abu. */
+.dash-step.done:not(.now) i { background: var(--stage-selesai); border-color: var(--stage-selesai); }
+.dash-step.now.stage-0 i { background: var(--stage-menunggu); border-color: var(--stage-menunggu); box-shadow: 0 0 0 3px var(--warning-bg); }
+.dash-step.now.stage-1 i { background: var(--stage-diproses); border-color: var(--stage-diproses); box-shadow: 0 0 0 3px var(--primary-soft); }
+.dash-steps-status-sparepart .dash-step.now i { background: var(--stage-sparepart); border-color: var(--stage-sparepart); box-shadow: 0 0 0 3px var(--warning-bg); }
+.dash-step.now.stage-2 i { background: var(--stage-selesai); border-color: var(--stage-selesai); box-shadow: 0 0 0 3px var(--success-bg); }
+.dash-step.now.stage-3 i { background: var(--stage-diambil); border-color: var(--stage-diambil); box-shadow: 0 0 0 3px var(--success-bg); }
 .dash-step small { color: var(--faint); font-size: 9.5px; font-weight: 600; text-align: center; white-space: nowrap; }
-.dash-step.done small { color: var(--muted); }
+.dash-step.done:not(.now) small { color: var(--stage-selesai); }
+.dash-step.now.stage-0 small { color: var(--stage-menunggu); }
+.dash-step.now.stage-1 small { color: var(--stage-diproses); }
+.dash-steps-status-sparepart .dash-step.now small { color: var(--stage-sparepart); }
+.dash-step.now.stage-2 small { color: var(--stage-selesai); }
+.dash-step.now.stage-3 small { color: var(--stage-diambil); }
 .dash-cancelled { color: var(--danger); font-size: 12.5px; font-weight: 650; text-align: center; }
 
 /* Perlu perhatian. */

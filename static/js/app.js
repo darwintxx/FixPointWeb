@@ -322,9 +322,9 @@ function renderDashCustomers(jobs) {
     const stage = DASH_STAGE[j.status] ?? 0;
     const progress = j.status === "Dibatalkan"
       ? '<span class="dash-cancelled">Dibatalkan</span>'
-      : `<span class="dash-steps" aria-label="Tahap ${stage} dari 4: ${escapeHtml(j.status)}">
+      : `<span class="dash-steps dash-steps-status-${(DASH_STATUSES.find((s) => s.name === j.status) || {}).cls || "menunggu"}" data-stage="${stage}" aria-label="Tahap ${stage} dari 4: ${escapeHtml(j.status)}">
            ${steps.map((label, i) => `
-             <span class="dash-step ${i < stage ? "done" : ""} ${i === stage - 1 ? "now" : ""}">
+             <span class="dash-step stage-${i} ${i < stage ? "done" : ""} ${i === stage - 1 ? "now" : ""}">
                <i></i><small>${label}</small>
              </span>`).join("")}
          </span>`;
