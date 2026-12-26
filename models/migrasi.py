@@ -70,6 +70,83 @@ def pastikan_skema():
             else "INTEGER PRIMARY KEY AUTOINCREMENT"
         engine = " ENGINE=InnoDB" if mysql else ""
 
+        # Tabel inti: dibuat otomatis juga supaya deploy baru (mis. Railway)
+        # langsung jalan tanpa menjalankan create_database.py manual.
+        if mysql:
+            for ddl in [
+                """CREATE TABLE IF NOT EXISTS pelanggan (
+                    id_pelanggan INT AUTO_INCREMENT PRIMARY KEY,
+                    nama VARCHAR(100) NOT NULL,
+                    no_telepon VARCHAR(20) NOT NULL,
+                    alamat TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB""",
+                """CREATE TABLE IF NOT EXISTS perangkat (
+                    id_perangkat INT AUTO_INCREMENT PRIMARY KEY,
+                    id_pelanggan INT NOT NULL,
+                    jenis_perangkat ENUM('HP','Laptop') NOT NULL DEFAULT 'HP',
+                    merek VARCHAR(50) NOT NULL,
+                    model VARCHAR(100) NOT NULL,
+                    nomor_seri VARCHAR(100),
+                    kelengkapan TEXT,
+                    CONSTRAINT fk_perangkat_pelanggan FOREIGN KEY (id_pelanggan)
+                        REFERENCES pelanggan(id_pelanggan)
+                        ON UPDATE CASCADE ON DELETE RESTRICT
+                ) ENGINE=InnoDB""",
+                """CREATE TABLE IF NOT EXISTS teknisi (
+                    id_teknisi INT AUTO_INCREMENT PRIMARY KEY,
+                    nama_teknisi VARCHAR(100) NOT NULL,
+                    no_telepon VARCHAR(20),
+                    keahlian VARCHAR(100),
+                    status ENUM('Aktif','Tidak Aktif') DEFAULT 'Aktif'
+                ) ENGINE=InnoDB""",
+                """CREATE TABLE IF NOT EXISTS transaksi_servis (
+                    id_servis INT AUTO_INCREMENT PRIMARY KEY,
+                    id_perangkat INT NOT NULL,
+                    id_teknisi INT NOT NULL,
+                    keluhan TEXT NOT NULL,
+                    diagnosa TEXT,
+                    tanggal_masuk DATE NOT NULL,
+                    estimasi_selesai DATE NULL,
+                    tanggal_selesai DATE NULL,
+                    biaya_jasa DECIMAL(12,2) DEFAULT 0,
+                    garansi_hari INT NOT NULL DEFAULT 30,
+                    status_servis ENUM('Menunggu','Diproses','Menunggu Sparepart',
+                        'Selesai','Diambil','Dibatalkan') DEFAULT 'Menunggu',
+                    CONSTRAINT fk_transaksi_perangkat FOREIGN KEY (id_perangkat)
+                        REFERENCES perangkat(id_perangkat)
+                        ON UPDATE CASCADE ON DELETE RESTRICT,
+                    CONSTRAINT fk_transaksi_teknisi FOREIGN KEY (id_teknisi)
+                        REFERENCES teknisi(id_teknisi)
+                        ON UPDATE CASCADE ON DELETE RESTRICT
+                ) ENGINE=InnoDB""",
+                """CREATE TABLE IF NOT EXISTS sparepart (
+                    id_sparepart INT AUTO_INCREMENT PRIMARY KEY,
+                    nama_sparepart VARCHAR(100) NOT NULL,
+                    kategori VARCHAR(50),
+                    stok INT NOT NULL DEFAULT 0,
+                    stok_minimum INT NOT NULL DEFAULT 5,
+                    harga_beli DECIMAL(12,2) NOT NULL DEFAULT 0,
+                    harga_jual DECIMAL(12,2) NOT NULL DEFAULT 0,
+                    satuan VARCHAR(20) DEFAULT 'Pcs'
+                ) ENGINE=InnoDB""",
+                """CREATE TABLE IF NOT EXISTS detail_sparepart (
+                    id_detail INT AUTO_INCREMENT PRIMARY KEY,
+                    id_servis INT NOT NULL,
+                    id_sparepart INT NOT NULL,
+                    jumlah INT NOT NULL,
+                    harga_satuan DECIMAL(12,2) NOT NULL,
+                    subtotal DECIMAL(12,2) NOT NULL,
+                    CONSTRAINT fk_detail_transaksi FOREIGN KEY (id_servis)
+                        REFERENCES transaksi_servis(id_servis)
+                        ON UPDATE CASCADE ON DELETE CASCADE,
+                    CONSTRAINT fk_detail_sparepart FOREIGN KEY (id_sparepart)
+                        REFERENCES sparepart(id_sparepart)
+                        ON UPDATE CASCADE ON DELETE RESTRICT
+                ) ENGINE=InnoDB""",
+            ]:
+                cursor.execute(ddl)
+
         tabel_baru = [
             f"""CREATE TABLE IF NOT EXISTS pengguna (
                 id_pengguna {pk},
