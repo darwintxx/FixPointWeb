@@ -565,7 +565,13 @@ a.kpi:hover { background: var(--panel-2); color: inherit; }
 }
 @media (max-width: 860px) {
     .board { grid-template-columns: 1fr; }
-    .topbar-search { display: none; }
+    /* Mobile: judul kiri, tema+profil kanan, pencarian baris kedua */
+    .topbar { flex-wrap: wrap; row-gap: 10px; }
+    .topbar-title { order: 1; }
+    .topbar-actions { order: 2; margin-left: auto; }
+    .topbar-search {
+        order: 3; flex: 1 1 100%; max-width: none; margin-left: 0;
+    }
 }
 @media (max-width: 768px) {
     .sidebar { display: none; }
