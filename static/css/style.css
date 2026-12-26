@@ -565,13 +565,14 @@ a.kpi:hover { background: var(--panel-2); color: inherit; }
 }
 @media (max-width: 860px) {
     .board { grid-template-columns: 1fr; }
-    /* Mobile: judul kiri, tema+profil kanan, pencarian baris kedua */
-    .topbar { flex-wrap: wrap; row-gap: 10px; }
-    .topbar-title { order: 1; }
-    .topbar-actions { order: 2; margin-left: auto; }
+    /* Mobile satu baris: judul | pencarian memanjang | tema+profil */
+    .topbar { flex-wrap: nowrap; gap: 12px; }
+    .topbar-title { order: 1; flex: none; }
     .topbar-search {
-        order: 3; flex: 1 1 100%; max-width: none; margin-left: 0;
+        order: 2; flex: 1 1 auto; min-width: 0; max-width: none;
+        margin-left: 6px;
     }
+    .topbar-actions { order: 3; margin-left: 0; flex: none; }
 }
 @media (max-width: 768px) {
     .sidebar { display: none; }
