@@ -5,51 +5,114 @@
 {% block content %}
 {% set status = transaksi.status_servis %}
 {% set step_index = {'Menunggu': 0, 'Diproses': 1, 'Menunggu Sparepart': 1, 'Selesai': 2, 'Diambil': 3}.get(status, -1) %}
+{% set total_num = total_biaya|float %}
+{% set persen_raw = ((bayar.dibayar|float) / total_num * 100) if total_num > 0 else 0 %}
+{% set persen_bayar = 0 if persen_raw < 0 else (100 if persen_raw > 100 else persen_raw|round|int) %}
+{% set bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'] %}
+{% set masuk_iso = transaksi.tanggal_masuk|string %}
+{% set masuk_label = (masuk_iso[8:10]|int|string ~ ' ' ~ bulan[masuk_iso[5:7]|int - 1] ~ ' ' ~ masuk_iso[0:4]) if masuk_iso|length >= 10 else masuk_iso %}
+{% set estimasi_iso = transaksi.estimasi_selesai|string if transaksi.estimasi_selesai else '' %}
+{% set estimasi_label = (estimasi_iso[8:10]|int|string ~ ' ' ~ bulan[estimasi_iso[5:7]|int - 1] ~ ' ' ~ estimasi_iso[0:4]) if estimasi_iso|length >= 10 else estimasi_iso %}
+{% set kalimat_status = {
+    'Menunggu': 'menunggu giliran dikerjakan teknisi',
+    'Diproses': 'sedang dikerjakan teknisi',
+    'Menunggu Sparepart': 'menunggu sparepart datang sebelum dilanjutkan',
+    'Selesai': 'sudah selesai dan siap diambil',
+    'Diambil': 'sudah diambil pemiliknya',
+    'Dibatalkan': 'dibatalkan dan tidak dikerjakan'
+}.get(status, 'statusnya ' ~ status|lower) %}
+{% set bisa_edit = boleh('transaksi_kelola') and status not in ['Diambil', 'Dibatalkan'] %}
+{% set bisa_cetak = boleh('nota_cetak') %}
+{% set jumlah_ubin = (1 if bisa_edit else 0) + (1 if bisa_cetak else 0) %}
 
 <div class="page-header detail-head">
     <div class="detail-title">
-        <p class="mono text-muted mb-1">NOTA #{{ transaksi.id_servis }} · masuk {{ transaksi.tanggal_masuk }}</p>
+        <a class="back-link" href="{{ url_for('transaksi.index') }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+            Kembali ke transaksi servis</a>
+        <p class="mono detail-nota">NOTA #{{ transaksi.id_servis }} · masuk {{ masuk_label }}</p>
         <h2>{{ transaksi.merek }} {{ transaksi.model }}</h2>
-        <p>{{ transaksi.jenis_perangkat }}{% if transaksi.nomor_seri %} · seri <span class="mono">{{ transaksi.nomor_seri }}</span>{% endif %}
-           · milik {{ transaksi.nama_pelanggan }}</p>
+        <p>Unit {{ transaksi.jenis_perangkat }} milik <strong>{{ transaksi.nama_pelanggan }}</strong>, {{ kalimat_status }}.</p>
+        <div class="meta-chips">
+            {% if transaksi.nomor_seri %}<span class="meta-chip">Seri <strong class="mono">{{ transaksi.nomor_seri }}</strong></span>{% endif %}
+            <span class="meta-chip">Teknisi <strong>{{ transaksi.nama_teknisi }}</strong></span>
+            {% if estimasi_label %}<span class="meta-chip">Estimasi <strong>{{ estimasi_label }}</strong></span>{% endif %}
+        </div>
     </div>
-    <div class="detail-actions">
-        {{ ui.pill(status) }}
-        {{ ui.pill(bayar.status_bayar) }}
+    <div class="detail-actions" aria-label="Aksi transaksi">
+        <div class="action-head">
+            <span>Aksi transaksi</span>
+            <div class="action-status">
+                {{ ui.pill(status) }}
+                {{ ui.pill(bayar.status_bayar) }}
+            </div>
+        </div>
         {% if wa_link %}
         <a href="{{ wa_link }}" target="_blank" rel="noopener"
-           class="btn btn-wa">Kirim WA</a>
+           class="btn btn-wa action-primary" aria-label="Kirim WA ke {{ transaksi.nama_pelanggan }}">
+            <span class="action-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 9.5c.5 2.5 3 5 5.5 5.5l1-1.5 2.5 1c-.3 1.5-1.3 2.5-3 2.3C10.5 16.4 7.6 13.5 7.2 9c-.2-1.7.8-2.7 2.3-3l1 2.5Z"/></svg>
+            </span>
+            <span><strong>Kirim WhatsApp</strong><small>Kirim update status ke {{ transaksi.nama_pelanggan }}</small></span>
+        </a>
         {% endif %}
-        {% if boleh('transaksi_kelola') and status not in ['Diambil', 'Dibatalkan'] %}
-        <a href="{{ url_for('transaksi.edit', id=transaksi.id_servis) }}"
-           class="btn btn-outline-secondary">Edit</a>
+        {% if jumlah_ubin %}
+        <div class="action-grid{% if jumlah_ubin == 1 %} action-grid-single{% endif %}">
+            {% if bisa_edit %}
+            <a href="{{ url_for('transaksi.edit', id=transaksi.id_servis) }}"
+               class="btn btn-outline-secondary action-tile">
+                <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5Z"/></svg>
+                </span>
+                <span><strong>Edit</strong><small>Ubah data servis</small></span>
+            </a>
+            {% endif %}
+            {% if bisa_cetak %}
+            <a href="{{ url_for('nota.cetak', id=transaksi.id_servis) }}"
+               class="btn btn-outline-secondary action-tile" target="_blank" rel="noopener">
+                <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>
+                </span>
+                <span><strong>Cetak Nota</strong><small>Buka nota pelanggan</small></span>
+            </a>
+            {% endif %}
+        </div>
         {% endif %}
-{% if boleh('transaksi_kelola') %}
-        <form method="POST" action="{{ url_for('transaksi.hapus', id=transaksi.id_servis) }}"
-              data-confirm="Hapus transaksi servis #{{ transaksi.id_servis }}? Stok sparepart yang terpakai akan dikembalikan.">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-danger">Hapus Transaksi</button>
-        </form>
+        {% if boleh('transaksi_kelola') %}
+        <div class="action-danger">
+            <form method="POST" action="{{ url_for('transaksi.hapus', id=transaksi.id_servis) }}"
+                  data-confirm="Hapus transaksi servis #{{ transaksi.id_servis }}? Stok sparepart yang terpakai akan dikembalikan.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger">
+                    <span class="action-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+                    </span>
+                    <span>Hapus transaksi<small>Stok sparepart terpakai dikembalikan</small></span>
+                </button>
+            </form>
+        </div>
         {% endif %}
-        {% if boleh('nota_cetak') %}
-        <a href="{{ url_for('nota.cetak', id=transaksi.id_servis) }}"
-           class="btn btn-outline-secondary" target="_blank" rel="noopener">Cetak Nota</a>
-        {% endif %}
-        <span class="spacer"></span>
-        <a href="{{ url_for('transaksi.index') }}" class="btn btn-outline-secondary">← Kembali</a>
     </div>
+</div>
+
+<div class="quick-strip" aria-label="Ringkasan cepat transaksi">
+    <div class="quick-item"><small>Pelanggan</small><strong>{{ transaksi.nama_pelanggan }}</strong><span>{{ transaksi.no_telepon or 'Telepon belum tercatat' }}</span></div>
+    <div class="quick-item"><small>Estimasi selesai</small><strong>{{ estimasi_label or 'Belum ditentukan' }}</strong><span>Masuk {{ masuk_label }}</span></div>
+    <div class="quick-item"><small>Total biaya</small><strong>{{ ui.money(total_biaya) }}</strong><span>Sudah dibayar {{ ui.money(bayar.dibayar) }}</span></div>
+    <div class="quick-item{% if bayar.sisa > 0 %} is-alert{% endif %}"><small>Sisa tagihan</small><strong>{{ ui.money(bayar.sisa) }}</strong><span>{{ bayar.status_bayar }} · {{ persen_bayar }}% terbayar</span></div>
 </div>
 
 {% if status == 'Dibatalkan' %}
 <div class="alert alert-danger">Transaksi ini <strong>dibatalkan</strong>. Unit tidak dikerjakan.</div>
 {% else %}
-<ol class="steps" aria-label="Progres servis: {{ status }}">
+<ol class="steps" data-status="{{ status|lower|replace(' ', '-') }}" aria-label="Progres servis: {{ status }}">
     {% for label in ['Menunggu', 'Diproses', 'Selesai', 'Diambil'] %}
-    <li class="{% if loop.index0 <= step_index %}done{% endif %}">{{ label }}</li>
+    <li class="stage-{{ loop.index0 }}{% if loop.index0 < step_index %} done{% endif %}{% if loop.index0 == step_index %} done current{% endif %}"
+        {% if loop.index0 == step_index %}aria-current="step"{% endif %}>{{ label }}</li>
     {% endfor %}
 </ol>
 {% if status == 'Menunggu Sparepart' %}
-<p class="text-muted small-note">Pengerjaan berhenti sementara — menunggu sparepart datang.</p>
+<p class="text-muted small-note">Pengerjaan berhenti sementara, menunggu sparepart datang.</p>
 {% endif %}
 {% endif %}
 
@@ -315,6 +378,11 @@
             <div class="cost-total"><span>Total biaya servis</span><strong class="money">{{ ui.money(total_biaya) }}</strong></div>
             <div class="cost-row"><span>Sudah dibayar</span><strong class="money">{{ ui.money(bayar.dibayar) }}</strong></div>
             <div class="cost-row"><span>Sisa tagihan</span><strong class="money">{{ ui.money(bayar.sisa) }}</strong></div>
+            <div class="pay-progress" role="progressbar" aria-label="Pembayaran terbayar {{ persen_bayar }} persen"
+                 aria-valuenow="{{ persen_bayar }}" aria-valuemin="0" aria-valuemax="100">
+                <i style="width:{{ persen_bayar }}%"></i>
+            </div>
+            <div class="pay-progress-label"><span>Terbayar {{ persen_bayar }}%</span><span>Sisa {{ ui.money(bayar.sisa) }}</span></div>
             <p class="mt-2">{{ ui.pill(bayar.status_bayar) }}</p>
             <p class="text-muted small-note">{{ garansi.label }}</p>
 
