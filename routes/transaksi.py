@@ -97,8 +97,9 @@ def index():
                                   baris.get("total_dibayar"))
         baris["sisa_bayar"] = ringkas["sisa"]
         baris["status_bayar"] = ringkas["status_bayar"]
-        baris["wa_link"] = tautan_wa(baris, ringkas["total"],
-                                     ringkas["sisa"])
+        baris["wa_link"] = tautan_wa(
+            baris, ringkas["total"], ringkas["sisa"],
+            url_cek_nota=request.url_root.rstrip("/") + url_for("nota.cek"))
 
     return render_template(
         "transaksi/index.html",
@@ -534,7 +535,9 @@ def detail(id):
             garansi=info_garansi(transaksi),
             riwayat=riwayat,
             foto=foto,
-            wa_link=tautan_wa(transaksi, total_biaya, bayar["sisa"])
+            wa_link=tautan_wa(
+                transaksi, total_biaya, bayar["sisa"],
+                url_cek_nota=request.url_root.rstrip("/") + url_for("nota.cek"))
         )
 
     except Exception as error:

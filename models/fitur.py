@@ -184,7 +184,7 @@ def normalisasi_wa(no_telepon):
     return angka
 
 
-def tautan_wa(transaksi, total_biaya=None, sisa=None):
+def tautan_wa(transaksi, total_biaya=None, sisa=None, url_cek_nota=None):
     nomor = normalisasi_wa(transaksi.get("no_telepon"))
     if not nomor:
         return None
@@ -209,7 +209,12 @@ def tautan_wa(transaksi, total_biaya=None, sisa=None):
         baris.append(f"Total biaya: {rupiah(total_biaya)}.")
     if sisa is not None and Decimal(str(sisa)) > 0:
         baris.append(f"Sisa pembayaran: {rupiah(sisa)}.")
-    baris.append(
-        f"Cek status kapan saja di halaman Cek Nota dengan nomor nota "
-        f"#{nota} dan nomor telepon terdaftar. Terima kasih!")
+    if url_cek_nota:
+        baris.append(
+            f"Cek status kapan saja di {url_cek_nota} dengan nomor nota "
+            f"#{nota} dan nomor telepon terdaftar. Terima kasih!")
+    else:
+        baris.append(
+            f"Cek status kapan saja di halaman Cek Nota dengan nomor nota "
+            f"#{nota} dan nomor telepon terdaftar. Terima kasih!")
     return f"https://wa.me/{nomor}?text=" + quote("\n".join(baris))
