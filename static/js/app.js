@@ -65,11 +65,18 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       if ((form.method || "get").toLowerCase() !== "post") return;
-      const btn = form.querySelector('button[type="submit"], button:not([type])');
+      // Tombol yang benar-benar diklik (submitter), bukan tombol
+      // pertama di form. Menonaktifkannya langsung di handler ini
+      // membuat browser mengecualikan name/value tombol itu dari
+      // data yang dikirim (bug persetujuan estimasi: field jawaban
+      // hilang), jadi penonaktifan ditunda sampai data form selesai
+      // dikumpulkan browser.
+      const btn = e.submitter
+        || form.querySelector('button[type="submit"], button:not([type])');
       if (btn && !btn.disabled) {
-        btn.disabled = true;
         btn.dataset.labelAsli = btn.textContent;
         btn.textContent = "Memproses…";
+        setTimeout(() => { btn.disabled = true; }, 0);
         // Jaga-jaga bila halaman tidak berpindah (mis. validasi server),
         // tombol hidup lagi setelah beberapa detik.
         setTimeout(() => {
