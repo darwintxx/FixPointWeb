@@ -2183,9 +2183,22 @@ input[type="file"].form-control { padding: 7px 10px; }
 .persetujuan-link-row .form-control { min-height: 44px; min-width: 0; }
 .persetujuan-link-row .btn { min-height: 44px; white-space: nowrap; }
 .persetujuan-aksi-admin {
-    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 10px; margin-top: 14px;
 }
+.persetujuan-aksi-admin form { margin: 0; }
 .persetujuan-aksi-admin .btn { min-height: 44px; }
+/* Teks bantuan di bawah tombol: jarak jelas, jangan pakai .small-note
+   yang margin atasnya negatif untuk merapat ke label di atasnya. */
+.persetujuan-catatan {
+    margin: 12px 0 0; font-size: 13px; line-height: 1.55;
+}
+/* Kalahkan aturan kotak kosong .panel-card > p.text-muted di panel detail. */
+.detail-grid .panel-card > p.text-muted.persetujuan-catatan {
+    margin: 12px 0 0; padding: 0; border: 0;
+    background: none; text-align: left;
+}
+.persetujuan-aksi-admin:empty { display: none; }
 
 .penerimaan-grid {
     display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
