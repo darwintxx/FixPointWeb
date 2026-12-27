@@ -1,5 +1,6 @@
+import math
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from flask import (Blueprint, Response, flash, redirect, render_template,
@@ -209,15 +210,49 @@ def ubah_peran(username):
 
 
 def _nilai_sql(nilai):
+    """Ubah satu nilai kolom menjadi literal SQL yang aman diimpor MySQL."""
     if nilai is None:
         return "NULL"
     if isinstance(nilai, bool):
         return "1" if nilai else "0"
-    if isinstance(nilai, (int, float, Decimal)):
+    if isinstance(nilai, int):
         return str(nilai)
-    if isinstance(nilai, (datetime, date)):
-        return "'" + nilai.isoformat(sep=" ")[:19] + "'"
-    teks = str(nilai).replace("\\", "\\\\").replace("'", "''")
+    if isinstance(nilai, float):
+        # nan/inf tidak punya literal SQL yang valid.
+        return repr(nilai) if math.isfinite(nilai) else "NULL"
+    if isinstance(nilai, Decimal):
+        return str(nilai) if nilai.is_finite() else "NULL"
+    # datetime adalah turunan date, jadi harus diperiksa lebih dulu.
+    # date murni tidak menerima argumen sep pada isoformat().
+    if isinstance(nilai, datetime):
+        return "'" + nilai.isoformat(sep=" ") + "'"
+    if isinstance(nilai, date):
+        return "'" + nilai.isoformat() + "'"
+    if isinstance(nilai, time):
+        return "'" + nilai.isoformat() + "'"
+    if isinstance(nilai, timedelta):
+        # Kolom TIME MySQL kembali sebagai timedelta; format H:MM:SS
+        # (jam boleh lebih dari 24 dan boleh negatif).
+        total = nilai.total_seconds()
+        tanda = "-" if total < 0 else ""
+        total = abs(total)
+        jam = int(total // 3600)
+        menit = int(total % 3600 // 60)
+        detik = total % 60
+        teks_detik = (f"{detik:09.6f}" if detik % 1
+                      else f"{int(detik):02d}")
+        return f"'{tanda}{jam}:{menit:02d}:{teks_detik}'"
+    if isinstance(nilai, (bytes, bytearray, memoryview)):
+        # Literal heksadesimal supaya blob/foto tidak rusak.
+        return "X'" + bytes(nilai).hex() + "'"
+    teks = (str(nilai)
+            .replace("\\", "\\\\")
+            .replace("'", "''")
+            .replace("\0", "\\0")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t")
+            .replace("\x1a", "\\Z"))
     return "'" + teks + "'"
 
 
