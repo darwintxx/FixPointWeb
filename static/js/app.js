@@ -100,7 +100,7 @@ function trapSheetFocus(sheet, e) {
   const items = [...sheet.querySelectorAll(
     'a[href], button:not(:disabled), input:not(:disabled), ' +
     'select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
-  )].filter((el) => el.offsetParent !== null);
+  )].filter((el) => el.getClientRects().length > 0);
   if (!items.length) return;
   const first = items[0];
   const last = items[items.length - 1];
@@ -211,11 +211,13 @@ function initThemeToggle() {
   menuBtn?.addEventListener("click", toggle);
 }
 
-/* Notifikasi mobile: diturunkan dari data asli daftar transaksi yang
-   sudah ada (baris [data-job]) dan stok sparepart ([data-sparepart],
-   hanya bila peran berhak membuka halaman sparepart). Tidak ada
-   endpoint baru dan tidak ada notifikasi karangan. Status dibaca
-   disimpan di localStorage per id+jenis. */
+/* Notifikasi desktop + mobile: satu tombol, satu panel, satu daftar.
+   Diturunkan dari data asli daftar transaksi yang sudah ada (baris
+   [data-job]) dan stok sparepart ([data-sparepart], hanya bila peran
+   berhak membuka halaman sparepart). Tidak ada endpoint baru dan tidak
+   ada notifikasi karangan. Status dibaca disimpan di localStorage per
+   id+jenis, jadi badge kedua tampilan selalu sinkron. Di desktop
+   panelnya dropdown dari lonceng, di mobile sheet bawah. */
 const NOTIF_READ_KEY = "fixpoint-notif-read";
 const NOTIF_ICONS = {
   selesai: '<path d="m5 13 4 4L19 7"/><circle cx="12" cy="12" r="9"/>',
@@ -307,9 +309,10 @@ function initNotifications() {
   const closeBtn = document.getElementById("notifClose");
   const markAll = document.getElementById("notifMarkAll");
   const sub = document.getElementById("notifSheetSub");
+  const wrap = btn?.closest(".notif-wrap");
   if (!btn || !sheet || !backdrop || !list) return;
-  // Desktop tidak punya ikon notif; jangan fetch apa-apa di sana.
-  if (!window.matchMedia("(max-width: 860px)").matches) return;
+  const mobileQuery = window.matchMedia("(max-width: 860px)");
+  const isMobile = () => mobileQuery.matches;
 
   let items = [];
   let loaded = false;
@@ -366,12 +369,17 @@ function initNotifications() {
     if (changed) notifSaveRead(read);
   };
 
-  const setOpen = (open) => {
-    if (open) window.__closeMenuSheet?.();
+  const setOpen = (open, refocus = true) => {
+    if (open) {
+      window.__closeMenuSheet?.();
+      document.querySelector(".profile-menu")?.removeAttribute("open");
+    }
     sheet.hidden = !open;
-    backdrop.hidden = !open;
+    // Backdrop + kunci gulir hanya untuk sheet mobile; dropdown desktop
+    // ditutup lewat klik di luar panel.
+    backdrop.hidden = !(open && isMobile());
     btn.setAttribute("aria-expanded", String(open));
-    document.body.classList.toggle("notif-open", open);
+    document.body.classList.toggle("notif-open", open && isMobile());
     if (open) {
       render();
       // Membuka panel = yang tampil dianggap dibaca; badge hilang,
@@ -379,7 +387,7 @@ function initNotifications() {
       markShownRead();
       syncBadge();
       closeBtn?.focus();
-    } else {
+    } else if (refocus) {
       btn.focus();
     }
   };
@@ -387,9 +395,21 @@ function initNotifications() {
   btn.addEventListener("click", () => setOpen(sheet.hidden));
   closeBtn?.addEventListener("click", () => setOpen(false));
   backdrop.addEventListener("click", () => setOpen(false));
+  document.addEventListener("click", (e) => {
+    // Klik di luar dropdown desktop menutup tanpa mencuri fokus dari
+    // elemen yang diklik.
+    if (!sheet.hidden && !isMobile() && wrap && !wrap.contains(e.target)) {
+      setOpen(false, false);
+    }
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !sheet.hidden) setOpen(false);
     trapSheetFocus(sheet, e);
+  });
+  // Melewati batas mobile/desktop saat panel terbuka: tutup dulu agar
+  // bentuk panel (sheet vs dropdown) tidak tertukar di tengah jalan.
+  mobileQuery.addEventListener?.("change", () => {
+    if (!sheet.hidden) setOpen(false, false);
   });
   markAll?.addEventListener("click", () => {
     markShownRead();
