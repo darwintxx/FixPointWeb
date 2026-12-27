@@ -18,7 +18,7 @@
                 {% for t in teknisi %}
                 <tr>
                     <td>{{ ui.who(t.nama_teknisi, 'ID #' ~ t.id_teknisi) }}</td>
-                    <td class="mono text-nowrap">{{ t.no_telepon or '—' }}</td>
+                    <td class="mono text-nowrap">{{ t.no_telepon or '-' }}</td>
                     <td><span class="tag">{{ t.keahlian }}</span></td>
                     <td>{{ ui.pill(t.status) }}</td>
                     <td class="text-end">{{ ui.actions(url_for('teknisi.edit', id=t.id_teknisi),

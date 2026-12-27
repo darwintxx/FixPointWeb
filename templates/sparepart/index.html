@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="page-header">
-    <div><h2>Sparepart</h2><p>Persediaan komponen servis — pantau yang menipis sebelum kehabisan.</p></div>
+    <div><h2>Sparepart</h2><p>Persediaan komponen servis. Pantau yang menipis sebelum kehabisan.</p></div>
     <a href="{{ url_for('sparepart.tambah') }}" class="btn btn-primary"><span class="plus-sign">+</span> Tambah Sparepart</a>
 </div>
 
@@ -75,12 +75,12 @@
             <tbody>
                 {% for r in riwayat_stok %}
                 <tr>
-                    <td class="text-nowrap">{{ r.waktu or '—' }}</td>
+                    <td class="text-nowrap">{{ r.waktu or '-' }}</td>
                     <td><strong>{{ r.nama_sparepart }}</strong></td>
                     <td><span class="tag">{{ '+' if r.perubahan > 0 else '' }}{{ r.perubahan }}</span></td>
                     <td>{{ r.stok_sesudah }}</td>
-                    <td>{{ r.keterangan or '—' }}</td>
-                    <td>{{ r.oleh or '—' }}</td>
+                    <td>{{ r.keterangan or '-' }}</td>
+                    <td>{{ r.oleh or '-' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

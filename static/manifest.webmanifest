@@ -1,5 +1,5 @@
 {
-  "name": "FixPoint — Manajemen Servis HP dan Laptop",
+  "name": "FixPoint: Manajemen Servis HP dan Laptop",
   "short_name": "FixPoint",
   "description": "Manajemen servis HP dan laptop: pelanggan, perangkat, teknisi, transaksi servis, sparepart, dan laporan.",
   "lang": "id",
@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f7f8fc",
-  "theme_color": "#6d8dff",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
   "icons": [
     {
       "src": "/static/img/ikon-fixpoint.svg",

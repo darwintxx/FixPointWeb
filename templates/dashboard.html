@@ -4,7 +4,7 @@
 {% block content %}
 {# Dashboard ala referensi Tasker, data asli FixPoint.
    Angka status/chart/donut/daftar pelanggan diisi app.js dari halaman
-   transaksi yang sudah ada (baris [data-job]) — tanpa endpoint baru. #}
+   transaksi yang sudah ada (baris [data-job]), tanpa endpoint baru. #}
 <div class="dash" id="dash" data-source="{{ url_for('transaksi.index') }}">
 
     <div class="dash-head">
@@ -30,7 +30,7 @@
             <strong>{{ session.get('nama_pengguna') or 'FixPoint' }}</strong></p>
         <section class="m-hero" aria-label="Nilai servis masuk bulan ini">
             <small>Total nilai servis masuk bulan ini</small>
-            <strong id="mHeroTotal">—</strong>
+            <strong id="mHeroTotal">Memuat…</strong>
             <span id="mHeroSub">Memuat data servis…</span>
             <span class="m-hero-badge" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/></svg>
@@ -43,19 +43,19 @@
                 <span class="m-status-icon m-icon-menunggu" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
                 <span class="m-status-copy"><strong>Menunggu</strong><small>Belum dikerjakan</small></span>
-                <span class="m-status-count" data-m-count="menunggu">—</span>
+                <span class="m-status-count" data-m-count="menunggu">-</span>
             </a>
             <a href="{{ url_for('transaksi.index', keyword='Diproses') }}">
                 <span class="m-status-icon m-icon-diproses" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z"/></svg></span>
                 <span class="m-status-copy"><strong>Sedang Diproses</strong><small>Termasuk menunggu sparepart</small></span>
-                <span class="m-status-count" data-m-count="proses">—</span>
+                <span class="m-status-count" data-m-count="proses">-</span>
             </a>
             <a href="{{ url_for('transaksi.index', keyword='Selesai') }}">
                 <span class="m-status-icon m-icon-selesai" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg></span>
                 <span class="m-status-copy"><strong>Selesai</strong><small>Siap diambil pelanggan</small></span>
-                <span class="m-status-count" data-m-count="selesai">—</span>
+                <span class="m-status-count" data-m-count="selesai">-</span>
             </a>
         </section>
         <div class="m-sec-head"><h3>Ringkasan Servis</h3><span>Semua Transaksi</span></div>
@@ -63,26 +63,26 @@
 
     <section class="dash-kpis" aria-label="Ringkasan status servis">
         <a class="dash-kpi" href="{{ url_for('transaksi.index') }}">
-            <span class="dash-kpi-top"><span>Total transaksi</span><span class="dash-kpi-icon" aria-hidden="true">◎</span></span>
+            <span class="dash-kpi-top"><span>Total transaksi</span><span class="dash-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/></svg></span></span>
             <strong data-kpi="total">{{ data.servis }}</strong>
             <small data-kpi-note="total">seluruh transaksi tercatat</small>
             <span class="dash-strip" data-strip="total" aria-hidden="true"></span>
         </a>
         <a class="dash-kpi" href="{{ url_for('transaksi.index', keyword='Selesai') }}">
-            <span class="dash-kpi-top"><span>Selesai</span><span class="dash-kpi-icon" aria-hidden="true">✓</span></span>
-            <strong data-kpi="selesai">—</strong>
+            <span class="dash-kpi-top"><span>Selesai</span><span class="dash-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></span>
+            <strong data-kpi="selesai">-</strong>
             <small data-kpi-note="selesai">memuat data servis…</small>
             <span class="dash-strip" data-strip="selesai" aria-hidden="true"></span>
         </a>
         <a class="dash-kpi" href="{{ url_for('transaksi.index', keyword='Diproses') }}">
-            <span class="dash-kpi-top"><span>Sedang diproses</span><span class="dash-kpi-icon" aria-hidden="true">◐</span></span>
-            <strong data-kpi="proses">—</strong>
+            <span class="dash-kpi-top"><span>Sedang diproses</span><span class="dash-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></svg></span></span>
+            <strong data-kpi="proses">-</strong>
             <small data-kpi-note="proses">termasuk menunggu sparepart</small>
             <span class="dash-strip" data-strip="proses" aria-hidden="true"></span>
         </a>
         <a class="dash-kpi" href="{{ url_for('transaksi.index', keyword='Menunggu') }}">
-            <span class="dash-kpi-top"><span>Menunggu</span><span class="dash-kpi-icon" aria-hidden="true">○</span></span>
-            <strong data-kpi="menunggu">—</strong>
+            <span class="dash-kpi-top"><span>Menunggu</span><span class="dash-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg></span></span>
+            <strong data-kpi="menunggu">-</strong>
             <small data-kpi-note="menunggu">belum dikerjakan</small>
             <span class="dash-strip" data-strip="menunggu" aria-hidden="true"></span>
         </a>

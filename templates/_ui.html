@@ -1,4 +1,4 @@
-{# Komponen UI bersama — hanya tampilan, tidak menyentuh backend. #}
+{# Komponen UI bersama: hanya tampilan, tidak menyentuh backend. #}
 {% macro money(v) -%}
 Rp {{ "{:,.0f}".format((v or 0)|float).replace(",", ".") }}
 {%- endmacro %}
@@ -30,7 +30,8 @@ Rp {{ "{:,.0f}".format((v or 0)|float).replace(",", ".") }}
 <form method="GET" action="{{ action }}" class="toolbar-search" role="search">
     <label class="search-field">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" name="keyword" value="{{ keyword or '' }}" placeholder="{{ placeholder }}" autocomplete="off">
+        <input type="search" name="keyword" value="{{ keyword or '' }}" placeholder="{{ placeholder }}"
+               aria-label="{{ placeholder }}" autocomplete="off">
     </label>
     <button class="btn btn-dark" type="submit">Cari</button>
     {% if keyword %}<a class="btn btn-outline-secondary" href="{{ action }}">Reset</a>{% endif %}

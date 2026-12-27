@@ -1,5 +1,5 @@
 "use strict";
-/* FixPoint UI — hanya lapisan tampilan.
+/* FixPoint UI: hanya lapisan tampilan.
    Tidak ada endpoint baru: board dashboard membaca halaman /transaksi
    yang sudah dirender Flask, lalu mengelompokkan barisnya per status. */
 
@@ -93,6 +93,29 @@ document.addEventListener("DOMContentLoaded", () => {
   initDashboard();
 });
 
+/* Tab tetap di dalam sheet yang terbuka, tidak bocor ke halaman
+   di belakangnya. Escape dan klik backdrop tetap menutup. */
+function trapSheetFocus(sheet, e) {
+  if (e.key !== "Tab" || sheet.hidden) return;
+  const items = [...sheet.querySelectorAll(
+    'a[href], button:not(:disabled), input:not(:disabled), ' +
+    'select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+  )].filter((el) => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  } else if (!sheet.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 /* Sheet Menu mobile: semua menu + Cek Nota + Keluar. */
 function initMenuSheet() {
   const btn = document.getElementById("menuSheetBtn");
@@ -115,6 +138,7 @@ function initMenuSheet() {
   backdrop.addEventListener("click", () => setOpen(false));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !sheet.hidden) setOpen(false);
+    trapSheetFocus(sheet, e);
   });
 }
 
@@ -365,6 +389,7 @@ function initNotifications() {
   backdrop.addEventListener("click", () => setOpen(false));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !sheet.hidden) setOpen(false);
+    trapSheetFocus(sheet, e);
   });
   markAll?.addEventListener("click", () => {
     markShownRead();

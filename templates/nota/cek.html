@@ -38,7 +38,7 @@
         <dt>Keluhan</dt><dd>{{ transaksi.keluhan }}</dd>
         <dt>Teknisi</dt><dd>{{ transaksi.nama_teknisi }}</dd>
         <dt>Tanggal masuk</dt><dd>{{ transaksi.tanggal_masuk }}</dd>
-        <dt>Estimasi selesai</dt><dd>{{ transaksi.estimasi_selesai or '—' }}</dd>
+        <dt>Estimasi selesai</dt><dd>{{ transaksi.estimasi_selesai or '-' }}</dd>
         {% if transaksi.tanggal_selesai %}
         <dt>Tanggal selesai</dt><dd>{{ transaksi.tanggal_selesai }}</dd>
         {% endif %}

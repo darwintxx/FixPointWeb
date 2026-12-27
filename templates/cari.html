@@ -46,7 +46,7 @@
                 <tr>
                     <td>{{ ui.who(p.nama) }}</td>
                     <td>{{ p.no_telepon }}</td>
-                    <td>{{ p.alamat or '—' }}</td>
+                    <td>{{ p.alamat or '-' }}</td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
                         href="{{ url_for('pelanggan.edit', id=p.id_pelanggan) }}">Edit</a></td>
                 </tr>
@@ -69,7 +69,7 @@
                     <td><strong>{{ p.merek }} {{ p.model }}</strong>
                         <small class="d-block text-muted">{{ p.jenis_perangkat }}</small></td>
                     <td>{{ p.nama_pelanggan }}</td>
-                    <td class="mono">{{ p.nomor_seri or '—' }}</td>
+                    <td class="mono">{{ p.nomor_seri or '-' }}</td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
                         href="{{ url_for('perangkat.edit', id=p.id_perangkat) }}">Edit</a></td>
                 </tr>
@@ -90,7 +90,7 @@
                 {% for t in hasil.teknisi %}
                 <tr>
                     <td>{{ ui.who(t.nama_teknisi) }}</td>
-                    <td>{{ t.keahlian or '—' }}</td>
+                    <td>{{ t.keahlian or '-' }}</td>
                     <td>{{ ui.pill(t.status) }}</td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary"
                         href="{{ url_for('teknisi.edit', id=t.id_teknisi) }}">Edit</a></td>
@@ -113,7 +113,7 @@
                 {% for s in hasil.sparepart %}
                 <tr>
                     <td><strong>{{ s.nama_sparepart }}</strong></td>
-                    <td>{{ s.kategori or '—' }}</td>
+                    <td>{{ s.kategori or '-' }}</td>
                     <td>{{ s.stok }} {{ s.satuan or '' }}</td>
                     <td class="money text-end">{{ ui.money(s.harga_jual) }}</td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary"

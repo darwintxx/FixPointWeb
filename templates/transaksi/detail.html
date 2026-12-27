@@ -127,16 +127,16 @@
             </div>
             <div class="note-block">
                 <span>Diagnosis teknisi</span>
-                <p class="mb-0">{{ transaksi.diagnosa or 'Belum ada diagnosis — unit belum diperiksa.' }}</p>
+                <p class="mb-0">{{ transaksi.diagnosa or 'Belum ada diagnosis. Unit belum diperiksa.' }}</p>
             </div>
             <dl class="kv">
                 <dt>Pelanggan</dt><dd>{{ transaksi.nama_pelanggan }}</dd>
                 <dt>Teknisi</dt><dd>{{ transaksi.nama_teknisi }}</dd>
                 <dt>Tanggal masuk</dt><dd>{{ transaksi.tanggal_masuk }}</dd>
-                <dt>Estimasi selesai</dt><dd>{{ transaksi.estimasi_selesai or '—' }}</dd>
+                <dt>Estimasi selesai</dt><dd>{{ transaksi.estimasi_selesai or '-' }}</dd>
                 {% if transaksi.tanggal_selesai %}<dt>Tanggal selesai</dt><dd>{{ transaksi.tanggal_selesai }}</dd>{% endif %}
                 <dt>Garansi</dt><dd>{{ garansi.label }}</dd>
-                <dt>Telepon pelanggan</dt><dd>{{ transaksi.no_telepon or '—' }}</dd>
+                <dt>Telepon pelanggan</dt><dd>{{ transaksi.no_telepon or '-' }}</dd>
             </dl>
         </section>
 
@@ -187,7 +187,7 @@
                     <div class="col-md-7">
                         <label for="id_sparepart" class="form-label">Pilih sparepart (stok tersedia)</label>
                         <select name="id_sparepart" id="id_sparepart" class="form-select" required>
-                            <option value="">— Pilih sparepart —</option>
+                            <option value="">Pilih sparepart</option>
                             {% for sparepart in daftar_sparepart %}
                             <option value="{{ sparepart.id_sparepart }}">
                                 {{ sparepart.nama_sparepart }} · stok {{ sparepart.stok }} {{ sparepart.satuan or '' }} · {{ ui.money(sparepart.harga_jual) }}
@@ -207,7 +207,7 @@
             </form>
             {% else %}
             <p class="text-muted mb-0">Tidak ada sparepart dengan stok tersedia.
-                {% if boleh('sparepart') %}<a href="{{ url_for('sparepart.index') }}">Cek persediaan →</a>{% endif %}</p>
+                {% if boleh('sparepart') %}<a href="{{ url_for('sparepart.index') }}">Cek persediaan</a>{% endif %}</p>
             {% endif %}
             {% endif %}
         </section>
@@ -225,10 +225,10 @@
                     <tbody>
                         {% for b in pembayaran %}
                         <tr>
-                            <td class="text-nowrap">{{ b.tanggal or '—' }}</td>
+                            <td class="text-nowrap">{{ b.tanggal or '-' }}</td>
                             <td><span class="tag">{{ b.metode }}</span></td>
-                            <td>{{ b.keterangan or '—' }}</td>
-                            <td>{{ b.dibuat_oleh or '—' }}</td>
+                            <td>{{ b.keterangan or '-' }}</td>
+                            <td>{{ b.dibuat_oleh or '-' }}</td>
                             <td class="money text-end">{{ ui.money(b.jumlah) }}</td>
                             {% if boleh('pembayaran') %}
                             <td class="text-end">
@@ -296,7 +296,7 @@
                     <a href="{{ url_for('static', filename='uploads/' ~ f.nama_file) }}"
                        target="_blank" rel="noopener">
                         <img src="{{ url_for('static', filename='uploads/' ~ f.nama_file) }}"
-                             alt="Foto unit {{ f.jenis }}" loading="lazy">
+                             alt="Foto unit {{ f.jenis }}" loading="lazy" width="320" height="140">
                     </a>
                     <figcaption>
                         <span class="tag">{{ 'Saat diterima' if f.jenis == 'diterima' else 'Setelah selesai' }}</span>

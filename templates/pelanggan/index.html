@@ -19,7 +19,7 @@
                 <tr>
                     <td>{{ ui.who(p.nama, 'ID #' ~ p.id_pelanggan) }}</td>
                     <td class="mono text-nowrap">{{ p.no_telepon }}</td>
-                    <td class="text-muted">{{ p.alamat or '—' }}</td>
+                    <td class="text-muted">{{ p.alamat or '-' }}</td>
                     <td class="text-end">{{ ui.actions(url_for('pelanggan.edit', id=p.id_pelanggan),
                         url_for('pelanggan.hapus', id=p.id_pelanggan), 'pelanggan ' ~ p.nama) }}</td>
                 </tr>
