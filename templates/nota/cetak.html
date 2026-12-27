@@ -97,7 +97,7 @@
     </div>
 
     <div class="nota-cetak-actions">
-        <button class="btn btn-primary" type="button" onclick="window.print()">Cetak Nota</button>
+        <button class="btn btn-primary" type="button" data-cetak>Cetak Nota</button>
         <a class="btn btn-outline-secondary"
            href="{{ url_for('nota.struk', id=transaksi.id_servis, lebar=58) }}"
            target="_blank" rel="noopener">Struk 58 mm</a>
@@ -108,5 +108,6 @@
            href="{{ url_for('transaksi.detail', id=transaksi.id_servis) }}">Kembali</a>
     </div>
 </main>
+<script nonce="{{ csp_nonce }}">document.querySelector("[data-cetak]").addEventListener("click",function(){window.print();});</script>
 </body>
 </html>

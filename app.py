@@ -1,7 +1,7 @@
 import secrets
 
-from flask import (Flask, abort, flash, redirect, render_template, request,
-                   session, url_for)
+from flask import (Flask, abort, flash, g, redirect, render_template,
+                   request, session, url_for)
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
@@ -25,6 +25,11 @@ app.config.from_object(Config)
 # Di belakang proxy Railway, skema/host publik datang lewat header
 # X-Forwarded-*. Tanpa ini request.url_root terbaca http dan domain
 # internal, sehingga tautan WhatsApp dan QR cek nota salah alamat.
+# x_for=1 berarti hanya satu hop proxy (Railway) yang dipercaya:
+# request.remote_addr adalah IP klien menurut proxy itu, dan nilai
+# X-Forwarded-For kiriman klien sendiri tidak dipercaya bebas.
+# Jangan menaikkan angka ini; di produksi aplikasi hanya boleh
+# dijangkau lewat proxy Railway, bukan langsung.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 # Batas unggahan foto kondisi unit (form foto maksimal 5 MB).
 app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
@@ -39,6 +44,54 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(nota_bp)
 app.register_blueprint(kasir_bp)
 app.register_blueprint(persetujuan_bp)
+
+
+@app.before_request
+def siapkan_nonce_csp():
+    # Nonce per request untuk script inline kecil (tema, tombol cetak).
+    g.csp_nonce = secrets.token_urlsafe(16)
+
+
+@app.before_request
+def blokir_uploads_publik():
+    # Foto unit lama di static/uploads tidak boleh dibuka langsung
+    # tanpa login. Foto disajikan lewat route transaksi.lihat_foto
+    # yang wajib login dan memeriksa peran.
+    if request.path.startswith("/static/uploads/"):
+        abort(404)
+
+
+@app.after_request
+def header_keamanan(respons):
+    respons.headers.setdefault("X-Content-Type-Options", "nosniff")
+    respons.headers.setdefault("X-Frame-Options", "DENY")
+    respons.headers.setdefault("Referrer-Policy", "same-origin")
+    respons.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=()")
+    if request.is_secure:
+        # HSTS hanya lewat HTTPS supaya pengembangan http lokal
+        # tidak terkunci ke https oleh browser.
+        respons.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains")
+    nonce = getattr(g, "csp_nonce", "")
+    # CSP: aset sendiri + Bootstrap CDN + Google Fonts yang memang
+    # dipakai template. img-src data: untuk QR dan tanda tangan
+    # canvas. style unsafe-inline dibutuhkan style struk thermal dan
+    # atribut style lebar bar; script tetap ketat (self + nonce).
+    respons.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        f"script-src 'self' 'nonce-{nonce}'; "
+        "style-src 'self' 'unsafe-inline' "
+        "https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob:; "
+        "connect-src 'self'; manifest-src 'self'; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; "
+        "frame-ancestors 'none'")
+    return respons
 
 
 # --- Perlindungan CSRF sederhana untuk semua form POST ---
@@ -91,6 +144,7 @@ AREA_ENDPOINT = {
     "transaksi.hapus_pembayaran": "pembayaran",
     "transaksi.tambah_foto": "foto",
     "transaksi.hapus_foto": "foto",
+    "transaksi.lihat_foto": "foto",
     "nota.cetak": "nota_cetak",
     "nota.struk": "nota_cetak",
     "auth.pengguna": "pengguna",
@@ -151,6 +205,7 @@ def sediakan_csrf_token():
         return session["csrf_token"]
 
     return {"csrf_token": csrf_token,
+                "csp_nonce": getattr(g, "csp_nonce", ""),
                 "peran_aktif": session.get("peran") or "admin",
                 "boleh": lambda area: boleh(
                     session.get("peran") or "admin", area)}

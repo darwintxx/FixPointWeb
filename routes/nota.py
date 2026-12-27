@@ -7,6 +7,7 @@ from flask import (Blueprint, abort, flash, redirect, render_template,
 from connection import get_connection
 from models.fitur import (info_garansi, ringkasan_bayar, samarkan,
                           total_dibayar)
+from keamanan import catat_percobaan_gagal, percobaan_terkunci
 from models.kode_qr import qr_cek_nota
 
 nota_bp = Blueprint("nota", __name__)
@@ -34,6 +35,9 @@ def _ambil_nota(id_servis):
             WHERE ts.id_servis = %s
         """, (id_servis,))
         transaksi = cursor.fetchone()
+        if transaksi is not None:
+            # Pola kunci tidak pernah ikut ke nota/struk/publik.
+            transaksi.pop("pola_kunci", None)
         if transaksi is None:
             return None, [], Decimal("0.00"), Decimal("0.00"), None, None
 
@@ -91,6 +95,20 @@ def cek():
 
         if not id_servis or not _hanya_angka(no_telepon):
             flash("Isi nomor nota dan nomor telepon yang terdaftar.", "danger")
+        elif percobaan_terkunci("cek_nota", request.remote_addr,
+                                str(id_servis)) or \
+                percobaan_terkunci("cek_nota_ip", request.remote_addr, ""):
+            # Kunci sementara setelah gagal berulang, supaya nomor
+            # telepon pelanggan tidak bisa ditebak brute force.
+            flash("Terlalu banyak percobaan gagal. "
+                  "Coba lagi dalam 15 menit.", "danger")
+            return render_template(
+                "nota/cek.html", transaksi=None, sparepart_digunakan=[],
+                total_sparepart=Decimal("0.00"),
+                total_biaya=Decimal("0.00"), bayar=None, garansi=None,
+                kode_nota=kode_nota, imei_samar="",
+                nota_terisi_awal=nota_terisi_awal,
+                no_telepon=no_telepon), 429
         else:
             try:
                 hasil = _ambil_nota(id_servis)
@@ -105,6 +123,10 @@ def cek():
                 (transaksi, sparepart, total_sparepart, total_biaya,
                  bayar, garansi) = hasil
             else:
+                catat_percobaan_gagal("cek_nota", request.remote_addr,
+                                      str(id_servis))
+                catat_percobaan_gagal("cek_nota_ip", request.remote_addr,
+                                      "")
                 # Pesan yang sama untuk nota tidak ada / telepon salah.
                 flash("Nota tidak ditemukan. Periksa nomor nota dan nomor "
                       "telepon yang terdaftar.", "danger")

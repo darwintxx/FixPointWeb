@@ -377,9 +377,9 @@
             <div class="foto-grid">
                 {% for f in foto %}
                 <figure class="foto-item">
-                    <a href="{{ url_for('static', filename='uploads/' ~ f.nama_file) }}"
+                    <a href="{{ url_for('transaksi.lihat_foto', id=transaksi.id_servis, id_foto=f.id_foto) }}"
                        target="_blank" rel="noopener">
-                        <img src="{{ url_for('static', filename='uploads/' ~ f.nama_file) }}"
+                        <img src="{{ url_for('transaksi.lihat_foto', id=transaksi.id_servis, id_foto=f.id_foto) }}"
                              alt="Foto unit {{ f.jenis }}" loading="lazy" width="320" height="140">
                     </a>
                     <figcaption>
@@ -446,7 +446,7 @@
             {% else %}
             <p class="text-muted">Belum ada tanda tangan pelanggan tercatat.</p>
             {% endif %}
-            {% if transaksi.pola_kunci %}
+            {% if transaksi.pola_kunci and boleh('pola_kunci') %}
             <h4 class="subhead mt-3">Pola kunci layar</h4>
             <p class="text-muted small-note">Hanya untuk membuka unit saat servis.
                 Tidak dicetak di nota dan tidak tampil di halaman publik.</p>
@@ -466,6 +466,9 @@
                 <p class="text-muted small-note">Urutan titik: {{ transaksi.pola_kunci.replace(',', ' - ') }}
                     (dihitung dari kiri atas, baris demi baris).</p>
             </div>
+            {% elif not boleh('pola_kunci') %}
+            <p class="text-muted mb-0">Pola kunci hanya bisa ditampilkan
+                admin dan teknisi.</p>
             {% else %}
             <p class="text-muted mb-0">Pola kunci tidak dicatat untuk unit ini.</p>
             {% endif %}

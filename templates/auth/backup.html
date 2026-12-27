@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Backup Database{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h2>Backup Database</h2>
+        <p>Unduh salinan seluruh data FixPoint sebagai file .sql.</p>
+    </div>
+</div>
+
+<section class="panel-card">
+    <div class="panel-head">
+        <div>
+            <h3>Konfirmasi password admin</h3>
+            <p>File backup berisi data pelanggan, hash password akun,
+               tanda tangan pelanggan, dan pola kunci terenkripsi.
+               Masukkan password akun admin kamu untuk melanjutkan.</p>
+        </div>
+    </div>
+    <div class="alert alert-warning" role="status">
+        Simpan file backup offline di tempat terenkripsi. Jangan kirim
+        lewat WhatsApp atau email, dan jangan unggah ke tempat publik.
+        Pola kunci di dalam backup hanya terbaca dengan SECRET_KEY
+        yang sama, atau POLA_KUNCI_ENCRYPTION_KEY yang sama bila itu
+        yang dipakai.
+    </div>
+    <form method="POST" action="{{ url_for('auth.backup_database') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+            <label class="form-label" for="password">Password admin</label>
+            <input class="form-control" id="password" name="password"
+                   type="password" autocomplete="current-password"
+                   required autofocus>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">
+                Unduh Backup Database (.sql)</button>
+            <a class="btn btn-outline-secondary"
+               href="{{ url_for('auth.pengguna') }}">Batal</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -12,10 +12,10 @@ FixPoint adalah aplikasi web untuk mengelola usaha servis HP dan laptop: data pe
 - **Notifikasi WhatsApp** — tombol Kirim WA membuka chat pelanggan dengan pesan siap kirim sesuai status servis.
 - **Cek Nota publik** — pelanggan mengecek status servisnya sendiri lewat nomor nota + nomor HP terdaftar, tanpa login.
 - **Cetak Nota** — nota siap cetak dari halaman detail transaksi.
-- **Login & hak akses peran** — admin (akses penuh), kasir (transaksi, pembayaran, pelanggan, perangkat, laporan), teknisi (lihat transaksi, ubah status, upload foto).
+- **Login & hak akses peran** — admin (akses penuh), kasir (transaksi, pembayaran, pelanggan, perangkat, kasir penjualan; tanpa laporan laba/komisi), teknisi (lihat transaksi, ubah status, upload foto).
 - **Kelola Pengguna** — buat akun, ubah peran, reset password, hapus akun.
 - **Laporan** — rekap transaksi per periode, ekspor Excel dan PDF.
-- **Backup database** — unduh file `.sql` sekali klik (admin saja).
+- **Backup database** — unduh file `.sql` setelah konfirmasi password ulang (admin saja).
 - **Tema terang/gelap** dan bisa diakses dari HP di jaringan WiFi yang sama.
 
 ## Struktur Project
@@ -78,14 +78,14 @@ DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=
 DB_NAME=db_fixpoint_web
-SECRET_KEY=ganti_dengan_teks_acak_yang_panjang
+SECRET_KEY=<hasil perintah acak di bawah>
 FLASK_DEBUG=false
 ```
 
 Catatan:
 
 - `DB_PASSWORD` kosong jika memakai XAMPP bawaan (user `root` tanpa password). Isi jika MySQL kamu memakai password.
-- `SECRET_KEY` isi teks acak panjang, jangan dibagikan ke siapa pun.
+- `SECRET_KEY` wajib acak dan minimal 32 karakter. Buat dengan `python -c "import secrets; print(secrets.token_hex(32))"` atau `openssl rand -hex 32`, lalu tempel hasilnya. Nilai contoh, kosong, pendek, atau berawalan `ganti_` ditolak aplikasi. Di Railway isi lewat menu **Variables**. Mengganti `SECRET_KEY` membuat semua pengguna logout dan pola kunci terenkripsi tidak terbaca, kecuali `POLA_KUNCI_ENCRYPTION_KEY` diisi terpisah (lihat `.env.example`).
 - File `.env` **jangan** di-commit ke GitHub (sudah dicegah oleh `.gitignore`).
 
 ### 5. Buat database dan tabel
@@ -114,7 +114,7 @@ FixPoint berjalan:
 
 ### 7. Buat akun admin pertama
 
-Buka **http://127.0.0.1:5000** di browser. Pada kunjungan pertama kamu diarahkan ke halaman **setup admin** — isi nama, username, dan password (minimal 8 karakter). Setelah akun pertama dibuat, halaman setup otomatis tertutup dan selanjutnya kamu login seperti biasa.
+Buka **http://127.0.0.1:5000** di browser. Pada kunjungan pertama kamu diarahkan ke halaman **setup admin** — isi nama, username, dan password (minimal 12 karakter). Setelah akun pertama dibuat, halaman setup otomatis tertutup dan selanjutnya kamu login seperti biasa.
 
 Akun tambahan (kasir/teknisi) dibuat dari menu **Pengguna** setelah login sebagai admin.
 
@@ -161,3 +161,14 @@ Pelanggan juga bisa mengecek status servisnya dari HP lewat alamat yang sama dit
 - Jangan commit file `.env`, file backup `.sql`, dan foto upload pelanggan ke GitHub — semuanya sudah masuk `.gitignore`.
 - Aplikasi ini dirancang untuk jaringan lokal (localhost / WiFi yang sama). Jika ingin dibuka ke internet, gunakan server produksi (mis. Gunicorn + reverse proxy HTTPS), jangan memakai server bawaan Flask.
 - Ganti `SECRET_KEY` dan password admin dengan yang kuat, apalagi jika diakses dari HP di WiFi bersama.
+
+## Keamanan
+
+- Login dan cek nota dibatasi rate limit berbasis database: login terkunci sementara setelah 5 kali gagal dalam 15 menit per IP dan username (20 kali per IP), cek nota setelah 10 kali gagal per IP dan nomor nota (30 kali per IP). Kegagalan login dicatat di log server tanpa password.
+- Password baru atau yang diubah minimal 12 karakter. Akun lama dengan password lebih pendek tetap bisa login.
+- Cookie sesi `Secure` (kecuali pengembangan lokal http), `HttpOnly`, `SameSite=Lax`, umur maksimal 12 jam. Header HSTS, CSP, `X-Content-Type-Options`, `X-Frame-Options`, dan `Referrer-Policy` dipasang di semua respons.
+- Foto kondisi unit disimpan di folder privat `uploads_private/` (atau `FOTO_UPLOAD_DIR`), bukan folder static publik, dan hanya disajikan lewat route yang wajib login. Isi file diverifikasi dari magic bytes JPG/PNG/WebP. Foto lama di `static/uploads/` tetap terbaca lewat route login, tetapi akses langsung ke `/static/uploads/...` diblokir. Di Railway tanpa volume persisten, file foto bisa hilang saat redeploy, sama seperti sebelumnya.
+- Pola kunci layar dienkripsi AES-256-GCM (format tersimpan berawalan `v1:`) dengan kunci dari `POLA_KUNCI_ENCRYPTION_KEY` atau turunan `SECRET_KEY`. Hanya admin dan teknisi yang bisa menampilkannya; kasir hanya mencatat saat menerima unit. Pola tidak tampil di nota, struk, halaman publik, atau persetujuan. Backup memuat pola dalam keadaan terenkripsi, jadi backup hanya terbaca polanya bila kunci yang sama masih dipakai.
+- Laporan laba, modal, margin, dan komisi teknisi hanya untuk admin. Kasir tetap bisa transaksi servis, pembayaran, pelanggan, perangkat, nota, dan kasir penjualan.
+- Backup database wajib konfirmasi password admin lewat POST. File backup berisi data pelanggan, hash password, tanda tangan, dan pola kunci terenkripsi: simpan offline di tempat terenkripsi, jangan kirim lewat WhatsApp atau email.
+- Versi dependensi di `requirements.txt` dikunci persis ke versi yang teruji.

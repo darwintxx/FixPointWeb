@@ -155,8 +155,9 @@
 </main>
 
 <div class="struk-actions">
-    <button type="button" onclick="window.print()">Cetak Struk {{ lebar }} mm</button>
+    <button type="button" data-cetak>Cetak Struk {{ lebar }} mm</button>
     <a href="{{ url_for('transaksi.detail', id=transaksi.id_servis) }}">Kembali</a>
 </div>
+<script nonce="{{ csp_nonce }}">document.querySelector("[data-cetak]").addEventListener("click",function(){window.print();});</script>
 </body>
 </html>

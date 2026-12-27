@@ -10,6 +10,7 @@ venv/
 # Upload & backup data pelanggan
 static/uploads/*
 !static/uploads/.gitkeep
+uploads_private/
 *.sql
 
 # Editor & OS

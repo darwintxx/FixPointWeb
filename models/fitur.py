@@ -27,7 +27,13 @@ HAK_AKSES = {
     "perangkat": ("admin", "kasir"),
     "teknisi": ("admin",),
     "sparepart": ("admin",),
-    "laporan": ("admin", "kasir"),
+    # Laporan laba/komisi hanya admin. Kasir tetap bisa transaksi,
+    # pembayaran, pelanggan, perangkat, nota, dan kasir penjualan,
+    # tetapi tidak melihat laba, modal, margin, atau komisi teknisi.
+    "laporan": ("admin",),
+    # Pola kunci layar hanya admin dan teknisi yang membuka unit.
+    # Kasir boleh mencatatnya saat menerima unit, tidak menampilkannya.
+    "pola_kunci": ("admin", "teknisi"),
     "pengguna": ("admin",),
     "backup": ("admin",),
     "nota_cetak": ("admin", "kasir"),
@@ -277,10 +283,10 @@ def validasi_pola_kunci(nilai):
     """Pola kunci grid 3x3 sebagai urutan titik 0-8, mis. "0,1,2,5".
 
     Kosong berarti tidak dicatat. Minimal 4 titik seperti pola kunci
-    Android, tiap titik hanya boleh sekali. Disimpan terbaca karena
-    teknisi perlu melihat urutannya untuk membuka unit; perlindungannya
-    ada di akses: hanya detail transaksi pengguna login yang
-    menampilkannya, tidak pernah halaman publik atau nota.
+    Android, tiap titik hanya boleh sekali. Hasil validasi ini lalu
+    dienkripsi (keamanan.py) sebelum disimpan, dan hanya
+    admin/teknisi yang bisa menampilkannya di detail transaksi.
+    Tidak pernah tampil di halaman publik, nota, atau struk.
     """
     teks = (nilai or "").strip()
     if not teks:

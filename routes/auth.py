@@ -1,3 +1,4 @@
+import logging
 import math
 import re
 from datetime import date, datetime, time, timedelta
@@ -8,9 +9,14 @@ from flask import (Blueprint, Response, flash, redirect, render_template,
 
 from connection import get_connection
 from models.fitur import PERAN
+from keamanan import (bersihkan_percobaan, catat_percobaan_gagal,
+                             percobaan_terkunci)
 from models.pengguna import Pengguna
 
 auth_bp = Blueprint("auth", __name__)
+logger = logging.getLogger("fixpoint.auth")
+
+PANJANG_PASSWORD_MINIMAL = 12
 pengguna_model = Pengguna()
 
 
@@ -32,6 +38,10 @@ def setup():
         return "Gagal membuka halaman setup. Periksa koneksi database.", 500
 
     if request.method == "POST":
+        if percobaan_terkunci("setup", request.remote_addr, ""):
+            flash("Terlalu banyak percobaan gagal. "
+                  "Coba lagi dalam 15 menit.", "danger")
+            return render_template("auth/setup.html"), 429
         username = request.form.get("username", "").strip().lower()
         nama = request.form.get("nama", "").strip()
         password = request.form.get("password", "")
@@ -40,9 +50,11 @@ def setup():
         if not re.fullmatch(r"[a-z0-9_.-]{3,50}", username):
             flash("Username 3-50 karakter: huruf kecil, angka, titik, "
                   "strip, atau garis bawah.", "danger")
-        elif len(password) < 8:
-            flash("Password minimal 8 karakter.", "danger")
+        elif len(password) < PANJANG_PASSWORD_MINIMAL:
+            catat_percobaan_gagal("setup", request.remote_addr, "")
+            flash("Password minimal 12 karakter.", "danger")
         elif password != konfirmasi:
+            catat_percobaan_gagal("setup", request.remote_addr, "")
             flash("Konfirmasi password tidak sama.", "danger")
         else:
             try:
@@ -53,6 +65,7 @@ def setup():
                       "danger")
                 return redirect(url_for("auth.setup"))
             session.clear()
+            session.permanent = True
             session["pengguna"] = username
             session["nama_pengguna"] = nama or username
             session["peran"] = "admin"
@@ -78,6 +91,18 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip().lower()
         password = request.form.get("password", "")
+        ip = request.remote_addr
+        # Kunci sementara: 5 gagal/15 menit per IP+username, atau
+        # 20 gagal/15 menit per IP. Pesan tidak membedakan username
+        # ada atau tidak, dan password tidak diperiksa saat terkunci.
+        if percobaan_terkunci("login", ip, username) or \
+                percobaan_terkunci("login_ip", ip, ""):
+            logger.warning(
+                "Login ditolak rate limit: username=%s ip=%s",
+                username, ip)
+            flash("Terlalu banyak percobaan gagal. "
+                  "Coba lagi dalam 15 menit.", "danger")
+            return render_template("auth/login.html"), 429
         try:
             pengguna = pengguna_model.verifikasi(username, password)
         except Exception as error:
@@ -85,10 +110,16 @@ def login():
             pengguna = None
 
         if pengguna is None:
+            catat_percobaan_gagal("login", ip, username)
+            catat_percobaan_gagal("login_ip", ip, "")
+            logger.warning(
+                "Login gagal: username=%s ip=%s", username, ip)
             flash("Username atau password salah.", "danger")
         else:
+            bersihkan_percobaan("login", ip, username)
             tujuan = _tujuan_aman(request.args.get("next", ""))
             session.clear()
+            session.permanent = True
             session["pengguna"] = pengguna["username"]
             session["nama_pengguna"] = pengguna.get("nama") or pengguna["username"]
             session["peran"] = pengguna.get("peran") or "admin"
@@ -109,6 +140,10 @@ def logout():
 def pengguna():
     """Kelola akun login. Hanya bisa dibuka setelah login (dijaga app.py)."""
     if request.method == "POST":
+        if percobaan_terkunci("setup", request.remote_addr, ""):
+            flash("Terlalu banyak percobaan gagal. "
+                  "Coba lagi dalam 15 menit.", "danger")
+            return render_template("auth/setup.html"), 429
         username = request.form.get("username", "").strip().lower()
         nama = request.form.get("nama", "").strip()
         password = request.form.get("password", "")
@@ -118,8 +153,8 @@ def pengguna():
         if not re.fullmatch(r"[a-z0-9_.-]{3,50}", username):
             flash("Username 3-50 karakter: huruf kecil, angka, titik, "
                   "strip, atau garis bawah.", "danger")
-        elif len(password) < 8:
-            flash("Password minimal 8 karakter.", "danger")
+        elif len(password) < PANJANG_PASSWORD_MINIMAL:
+            flash("Password minimal 12 karakter.", "danger")
         elif password != konfirmasi:
             flash("Konfirmasi password tidak sama.", "danger")
         elif peran not in PERAN:
@@ -160,8 +195,8 @@ def detail_pengguna(username):
 @auth_bp.route("/pengguna/<username>/reset-password", methods=["POST"])
 def reset_password(username):
     password = request.form.get("password", "")
-    if len(password) < 8:
-        flash("Password baru minimal 8 karakter.", "danger")
+    if len(password) < PANJANG_PASSWORD_MINIMAL:
+        flash("Password baru minimal 12 karakter.", "danger")
     elif not pengguna_model.cari_username(username):
         flash("Akun tidak ditemukan.", "warning")
     else:
@@ -256,14 +291,40 @@ def _nilai_sql(nilai):
     return "'" + teks + "'"
 
 
-@auth_bp.route("/backup-database")
+@auth_bp.route("/backup-database", methods=["GET", "POST"])
 def backup_database():
     """Unduh backup .sql seluruh tabel (khusus admin, dijaga app.py).
 
-    Dibuat murni dengan Python supaya tidak bergantung mysqldump.
-    Berisi CREATE TABLE + INSERT semua baris, siap diimpor ulang
-    ke MySQL (mis. lewat phpMyAdmin).
+    GET hanya menampilkan halaman konfirmasi. File baru dibuat
+    setelah POST dengan password admin yang benar (CSRF dijaga
+    app.py), supaya sesi yang tertinggal terbuka tidak cukup untuk
+    mengunduh seluruh database. Dibuat murni dengan Python supaya
+    tidak bergantung mysqldump.
     """
+    if request.method == "GET":
+        return render_template("auth/backup.html")
+    ip = request.remote_addr
+    username = session.get("pengguna", "")
+    if percobaan_terkunci("backup", ip, username):
+        flash("Terlalu banyak percobaan gagal. "
+              "Coba lagi dalam 15 menit.", "danger")
+        return render_template("auth/backup.html"), 429
+    password = request.form.get("password", "")
+    try:
+        terverifikasi = pengguna_model.verifikasi(username, password)
+    except Exception as error:
+        print(f"Gagal memverifikasi password backup: {error}")
+        terverifikasi = None
+    if terverifikasi is None:
+        catat_percobaan_gagal("backup", ip, username)
+        logger.warning(
+            "Konfirmasi password backup gagal: username=%s ip=%s",
+            username, ip)
+        flash("Password salah. Backup tidak dibuat.", "danger")
+        return redirect(url_for("auth.backup_database"))
+    bersihkan_percobaan("backup", ip, username)
+    logger.warning("Backup database diunduh: username=%s ip=%s",
+                   username, ip)
     conn = get_connection()
     if conn is None:
         return "Koneksi database gagal!", 500
@@ -282,11 +343,19 @@ def backup_database():
             daftar_tabel = [b["name"] for b in cursor.fetchall()]
             mysql = False
 
+        # Catatan rate limit bersifat operasional, tidak ikut backup.
+        daftar_tabel = [t for t in daftar_tabel
+                        if t != "percobaan_akses"]
         bagian = [
             "-- Backup database FixPoint",
             f"-- Dibuat {datetime.now():%Y-%m-%d %H:%M:%S}",
-            "-- Simpan file ini baik-baik: berisi seluruh data,",
-            "-- termasuk hash password akun login.",
+            "-- PERINGATAN: file ini berisi seluruh data pelanggan,",
+            "-- hash password akun login, tanda tangan pelanggan, dan",
+            "-- pola kunci layar terenkripsi (berawalan v1:). Pola kunci",
+            "-- hanya terbaca dengan SECRET_KEY yang sama, atau dengan",
+            "-- POLA_KUNCI_ENCRYPTION_KEY yang sama bila itu yang dipakai.",
+            "-- Simpan offline di tempat terenkripsi. Jangan kirim lewat",
+            "-- WhatsApp atau email, dan jangan unggah ke tempat publik.",
             "",
         ]
         if mysql:

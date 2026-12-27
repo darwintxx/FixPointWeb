@@ -62,9 +62,16 @@ class Pengguna(BaseModel):
             "SELECT COUNT(*) AS jumlah FROM pengguna WHERE peran = 'admin'")
         return baris["jumlah"] if baris else 0
 
+    # Hash dummy supaya waktu respons username tidak ada mirip
+    # dengan password salah (tidak membocorkan username terdaftar).
+    _hash_dummy = generate_password_hash("fixpoint-dummy-bukan-password")
+
     def verifikasi(self, username, password):
         pengguna = self.cari_username(username)
-        if pengguna and check_password_hash(pengguna["password_hash"], password):
+        hash_tujuan = pengguna["password_hash"] if pengguna \
+            else Pengguna._hash_dummy
+        cocok = check_password_hash(hash_tujuan, password)
+        if pengguna and cocok:
             return pengguna
         return None
 

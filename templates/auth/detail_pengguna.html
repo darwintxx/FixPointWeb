@@ -51,7 +51,7 @@
             <div class="panel-head">
                 <div>
                     <h3>Reset password</h3>
-                    <p>Password baru minimal 8 karakter. Akun ini harus
+                    <p>Password baru minimal 12 karakter. Akun ini harus
                        login ulang dengan password baru.</p>
                 </div>
             </div>
@@ -59,7 +59,7 @@
                   action="{{ url_for('auth.reset_password', username=akun.username) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input class="form-control" name="password" type="password"
-                       minlength="8" required placeholder="Password baru"
+                       minlength="12" required placeholder="Password baru"
                        aria-label="Password baru untuk {{ akun.username }}">
                 <button class="btn btn-outline-secondary" type="submit">Reset</button>
             </form>

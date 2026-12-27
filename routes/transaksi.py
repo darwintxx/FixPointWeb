@@ -2,13 +2,12 @@
 import os
 import uuid
 
-from flask import (Blueprint, current_app, flash, redirect, render_template,
-                   request, session, url_for)
-from werkzeug.utils import secure_filename
+from flask import (Blueprint, abort, current_app, flash, redirect,
+                   render_template, request, send_file, session, url_for)
 
 from connection import get_connection
 from models.base_model import pola_pencarian
-from models.fitur import (METODE_BAYAR, catat_riwayat_status,
+from models.fitur import (METODE_BAYAR, boleh, catat_riwayat_status,
                           catat_riwayat_stok, daftar_pembayaran,
                           info_garansi, ringkasan_bayar, tautan_wa,
                           tautan_wa_persetujuan, total_dibayar,
@@ -16,6 +15,8 @@ from models.fitur import (METODE_BAYAR, catat_riwayat_status,
                           validasi_tanda_tangan)
 from routes.persetujuan import persetujuan_terbaru
 from models.kode_qr import qr_cek_nota, url_cek_nota
+from keamanan import (dekripsi_pola_kunci, enkripsi_pola_kunci,
+                             jenis_gambar)
 from models.transaksi import snapshot_komisi
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -38,6 +39,49 @@ STATUS_SERVIS = [
 # Status & sparepart transaksi seperti ini tidak diubah lagi;
 # bila salah catat, hapus transaksinya (stok sparepart kembali).
 STATUS_FINAL = ("Diambil", "Dibatalkan")
+
+
+def _folder_foto_privat():
+    """Folder foto unit di luar static publik.
+
+    Bisa diarahkan lewat env FOTO_UPLOAD_DIR (mis. volume persisten).
+    Bawaan: folder uploads_private di root project, yang tidak
+    disajikan Flask sebagai file statis.
+    """
+    folder = os.getenv("FOTO_UPLOAD_DIR", "").strip()
+    if not folder:
+        folder = os.path.join(current_app.root_path, "uploads_private")
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def _path_foto(nama_file):
+    """Cari foto di folder privat, lalu fallback folder lama.
+
+    Foto lama di static/uploads tetap terbaca lewat route login,
+    tetapi akses langsung /static/uploads/... diblokir di app.py.
+    """
+    nama = os.path.basename(nama_file or "")
+    if not nama:
+        return None
+    kandidat = [
+        os.path.join(_folder_foto_privat(), nama),
+        os.path.join(current_app.static_folder, "uploads", nama),
+    ]
+    for path in kandidat:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def _hapus_berkas_foto(nama_file):
+    nama = os.path.basename(nama_file or "")
+    for folder in (_folder_foto_privat(),
+                   os.path.join(current_app.static_folder, "uploads")):
+        try:
+            os.remove(os.path.join(folder, nama))
+        except OSError:
+            pass
 
 
 # MENAMPILKAN TRANSAKSI
@@ -98,6 +142,7 @@ def index():
     conn.close()
 
     for baris in data:
+        baris.pop("pola_kunci", None)
         ringkas = ringkasan_bayar(baris.get("total_biaya"),
                                   baris.get("total_dibayar"))
         baris["sisa_bayar"] = ringkas["sisa"]
@@ -165,7 +210,8 @@ def tambah():
                 if len(imei) > 32:
                     raise ValueError("IMEI maksimal 32 karakter")
                 tanda_tangan = validasi_tanda_tangan(tanda_tangan_mentah)
-                pola_kunci = validasi_pola_kunci(pola_mentah)
+                pola_kunci = enkripsi_pola_kunci(
+                    validasi_pola_kunci(pola_mentah))
 
                 masuk = date.fromisoformat(tanggal_masuk)
                 if estimasi_selesai:
@@ -510,6 +556,14 @@ def detail(id):
             flash("Transaksi servis tidak ditemukan!", "warning")
             return redirect(url_for("transaksi.index"))
 
+        # Pola kunci hanya untuk admin/teknisi. Untuk kasir nilainya
+        # dibuang sebelum render, bukan hanya disembunyikan di HTML.
+        if boleh(session.get("peran") or "admin", "pola_kunci"):
+            transaksi["pola_kunci"] = dekripsi_pola_kunci(
+                transaksi.get("pola_kunci"))
+        else:
+            transaksi["pola_kunci"] = None
+
         cursor.execute("""
             SELECT
                 ds.id_detail,
@@ -661,12 +715,7 @@ def hapus(id):
             "DELETE FROM transaksi_servis WHERE id_servis = %s", (id,))
         conn.commit()
         for nama in berkas_foto:
-            try:
-                os.remove(os.path.join(
-                    current_app.static_folder, "uploads",
-                    os.path.basename(nama)))
-            except OSError:
-                pass
+            _hapus_berkas_foto(nama)
         flash("Transaksi servis berhasil dihapus dan stok sparepart "
               "telah dikembalikan!", "success")
 
@@ -972,11 +1021,17 @@ def tambah_foto(id):
     if ekstensi not in EKSTENSI_FOTO:
         flash("Foto harus berformat JPG, PNG, atau WebP.", "danger")
         return redirect(url_for("transaksi.detail", id=id))
-    berkas.seek(0, os.SEEK_END)
-    ukuran = berkas.tell()
-    berkas.seek(0)
-    if ukuran > MAKS_FOTO:
+    isi = berkas.read(MAKS_FOTO + 1)
+    if len(isi) > MAKS_FOTO:
         flash("Ukuran foto maksimal 5 MB.", "danger")
+        return redirect(url_for("transaksi.detail", id=id))
+    # Ekstensi saja tidak cukup: isi file harus benar-benar gambar
+    # dan formatnya harus cocok dengan ekstensinya.
+    format_asli = jenis_gambar(isi)
+    ekstensi_normal = "jpg" if ekstensi == "jpeg" else ekstensi
+    if format_asli is None or format_asli != ekstensi_normal:
+        flash("Isi file bukan gambar JPG, PNG, atau WebP yang valid.",
+              "danger")
         return redirect(url_for("transaksi.detail", id=id))
 
     conn = get_connection()
@@ -992,12 +1047,11 @@ def tambah_foto(id):
         if cursor.fetchone() is None:
             flash("Transaksi servis tidak ditemukan!", "warning")
             return redirect(url_for("transaksi.index"))
-        folder = os.path.join(current_app.static_folder, "uploads")
-        os.makedirs(folder, exist_ok=True)
-        nama_file = "{}_{}_{}".format(
-            id, uuid.uuid4().hex[:8],
-            secure_filename(berkas.filename) or f"foto.{ekstensi}")
-        berkas.save(os.path.join(folder, nama_file))
+        # Nama acak uuid penuh, disimpan di luar static publik.
+        nama_file = f"{uuid.uuid4().hex}.{format_asli}"
+        with open(os.path.join(_folder_foto_privat(), nama_file),
+                  "wb") as tujuan:
+            tujuan.write(isi)
         cursor.execute(
             """INSERT INTO foto_transaksi
                    (id_servis, nama_file, jenis, keterangan)
@@ -1009,17 +1063,46 @@ def tambah_foto(id):
         conn.rollback()
         print(f"Gagal mengunggah foto: {error}")
         if nama_file:
-            try:
-                os.remove(os.path.join(
-                    current_app.static_folder, "uploads", nama_file))
-            except OSError:
-                pass
+            _hapus_berkas_foto(nama_file)
         flash("Foto gagal diunggah. Periksa koneksi database.", "danger")
     finally:
         if cursor is not None:
             cursor.close()
         conn.close()
     return redirect(url_for("transaksi.detail", id=id))
+
+
+# MENYAJIKAN FOTO KONDISI UNIT (wajib login + peran, dijaga app.py)
+@transaksi_bp.route("/transaksi/detail/<int:id>/foto/<int:id_foto>")
+def lihat_foto(id, id_foto):
+    conn = get_connection()
+    if conn is None:
+        return "Koneksi database gagal!", 500
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            """SELECT nama_file FROM foto_transaksi
+               WHERE id_foto = %s AND id_servis = %s""",
+            (id_foto, id))
+        baris = cursor.fetchone()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+    if baris is None:
+        abort(404)
+    path = _path_foto(baris["nama_file"])
+    if path is None:
+        abort(404)
+    mimetype = {"jpg": "image/jpeg", "jpeg": "image/jpeg",
+                "png": "image/png", "webp": "image/webp"}.get(
+                    path.rsplit(".", 1)[-1].lower(),
+                    "application/octet-stream")
+    respons = send_file(path, mimetype=mimetype)
+    respons.headers["Content-Disposition"] = "inline"
+    respons.headers["Cache-Control"] = "private, no-store"
+    return respons
 
 
 # MENGHAPUS FOTO KONDISI UNIT
@@ -1044,12 +1127,7 @@ def hapus_foto(id, id_foto):
             cursor.execute(
                 "DELETE FROM foto_transaksi WHERE id_foto = %s", (id_foto,))
             conn.commit()
-            try:
-                os.remove(os.path.join(
-                    current_app.static_folder, "uploads",
-                    os.path.basename(baris["nama_file"])))
-            except OSError:
-                pass
+            _hapus_berkas_foto(baris["nama_file"])
             flash("Foto berhasil dihapus!", "success")
     except Exception as error:
         conn.rollback()

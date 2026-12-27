@@ -7,7 +7,7 @@
     <meta name="description" content="FixPoint: manajemen servis HP dan laptop. Pelanggan, perangkat, teknisi, transaksi servis, sparepart, dan laporan.">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}FixPoint{% endblock %}</title>
-    <script>
+    <script nonce="{{ csp_nonce }}">
         // Tema diterapkan sebelum halaman digambar agar tidak berkedip.
         // Pilihan tersimpan di localStorage; kunjungan pertama ikut tema sistem.
         (function () {

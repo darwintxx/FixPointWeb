@@ -8,6 +8,7 @@ Kompatibel MySQL (produksi) dan SQLite (harness pengujian): dialek
 dideteksi dari keberhasilan query information_schema.
 """
 from connection import get_connection
+from keamanan import AWALAN_POLAKUNCI, enkripsi_pola_kunci
 
 _sudah_jalan = False
 
@@ -264,6 +265,15 @@ def pastikan_skema():
                     REFERENCES transaksi_servis(id_servis)
                     ON UPDATE CASCADE ON DELETE CASCADE
             ){engine}""",
+            # Keamanan: catatan kegagalan login/cek nota untuk rate
+            # limit. kunci_hash adalah hash IP+identitas, bukan data
+            # mentah. Tanpa FK supaya selalu bisa dibuat.
+            f"""CREATE TABLE IF NOT EXISTS percobaan_akses (
+                id_percobaan {pk},
+                jenis VARCHAR(32) NOT NULL,
+                kunci_hash CHAR(64) NOT NULL,
+                waktu DATETIME NOT NULL
+            ){engine}""",
         ]
         # Tabel ber-FK hanya dibuat bila tabel induknya sudah ada
         # (database baru dibuat lewat create_database.py).
@@ -309,13 +319,11 @@ def pastikan_skema():
             # backup dan tidak bergantung file uploads di Railway.
             ("transaksi_servis", "tanda_tangan",
              "MEDIUMTEXT NULL DEFAULT NULL"),
-            # Pola kunci layar sebagai urutan titik 0-8, mis.
-            # "0,1,2,5". Teknisi memang perlu melihatnya untuk
-            # membuka unit, jadi disimpan terbaca tetapi hanya
-            # ditampilkan di detail transaksi untuk pengguna login,
-            # tidak pernah di halaman publik atau nota.
+            # Pola kunci layar terenkripsi AES-GCM berpenanda "v1:"
+            # (keamanan.py). Hanya admin/teknisi yang bisa
+            # menampilkannya; tidak pernah di publik/nota/struk.
             ("transaksi_servis", "pola_kunci",
-             "VARCHAR(32) NULL DEFAULT NULL"),
+             "VARCHAR(255) NULL DEFAULT NULL"),
         ]
         for tabel, kolom, definisi in kolom_baru:
             if _tabel_ada(cursor, mysql, tabel) and \
@@ -323,6 +331,28 @@ def pastikan_skema():
                 cursor.execute(
                     f"ALTER TABLE {tabel} ADD COLUMN {kolom} {definisi}"
                 )
+
+        # Lebarkan kolom pola_kunci lama (VARCHAR(32)) supaya muat
+        # ciphertext, lalu enkripsi pola plaintext lama. Widening
+        # saja, tidak menghapus data. SQLite tidak menegakkan
+        # panjang VARCHAR, jadi hanya MySQL yang perlu ALTER.
+        if mysql and _tabel_ada(cursor, mysql, "transaksi_servis") and \
+                _kolom_ada(cursor, mysql, "transaksi_servis", "pola_kunci"):
+            cursor.execute(
+                "ALTER TABLE transaksi_servis "
+                "MODIFY pola_kunci VARCHAR(255) NULL DEFAULT NULL")
+        if _tabel_ada(cursor, mysql, "transaksi_servis") and \
+                _kolom_ada(cursor, mysql, "transaksi_servis", "pola_kunci"):
+            cursor.execute(
+                "SELECT id_servis, pola_kunci FROM transaksi_servis "
+                "WHERE pola_kunci IS NOT NULL AND pola_kunci <> ''")
+            for baris in cursor.fetchall():
+                nilai = baris["pola_kunci"]
+                if not str(nilai).startswith(AWALAN_POLAKUNCI):
+                    cursor.execute(
+                        "UPDATE transaksi_servis SET pola_kunci = %s "
+                        "WHERE id_servis = %s",
+                        (enkripsi_pola_kunci(nilai), baris["id_servis"]))
 
         # Backfill data lama (idempoten, hanya baris yang belum terisi).
         # Subquery berkorelasi dipakai supaya satu SQL jalan di MySQL

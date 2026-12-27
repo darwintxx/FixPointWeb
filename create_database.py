@@ -72,7 +72,7 @@ try:
             komisi_nominal_snapshot DECIMAL(12,2) NULL DEFAULT NULL,
             komisi_teknisi_snapshot INT NULL DEFAULT NULL,
             tanda_tangan MEDIUMTEXT,
-            pola_kunci VARCHAR(32),
+            pola_kunci VARCHAR(255),
             CONSTRAINT fk_transaksi_perangkat FOREIGN KEY (id_perangkat)
                 REFERENCES perangkat(id_perangkat)
                 ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -197,6 +197,13 @@ try:
             CONSTRAINT fk_foto_transaksi FOREIGN KEY (id_servis)
                 REFERENCES transaksi_servis(id_servis)
                 ON UPDATE CASCADE ON DELETE CASCADE
+        ) ENGINE=InnoDB""",
+        """CREATE TABLE IF NOT EXISTS percobaan_akses (
+            id_percobaan INT AUTO_INCREMENT PRIMARY KEY,
+            jenis VARCHAR(32) NOT NULL,
+            kunci_hash CHAR(64) NOT NULL,
+            waktu DATETIME NOT NULL,
+            INDEX idx_percobaan_akses_kunci (jenis, kunci_hash, waktu)
         ) ENGINE=InnoDB"""
     ]
 
