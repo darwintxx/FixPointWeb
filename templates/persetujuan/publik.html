@@ -1,0 +1,100 @@
+{% extends "auth_base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Persetujuan Estimasi Servis | FixPoint{% endblock %}
+{% block head_extra %}
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+{% if keadaan == 'tidak_valid' %}
+<h2 class="auth-title">Tautan tidak berlaku</h2>
+<p class="text-muted">Tautan persetujuan ini tidak ditemukan atau sudah
+    diganti dengan tautan yang lebih baru. Minta tautan terbaru ke
+    FixPoint lewat WhatsApp, ya.</p>
+{% elif keadaan == 'kedaluwarsa' %}
+<h2 class="auth-title">Tautan sudah kedaluwarsa</h2>
+<p class="text-muted">Tautan persetujuan ini sudah melewati masa
+    berlakunya. Hubungi FixPoint lewat WhatsApp untuk meminta tautan
+    baru, ya.</p>
+{% elif keadaan == 'galat' %}
+<h2 class="auth-title">Sedang ada gangguan</h2>
+<p class="text-muted">Halaman persetujuan belum bisa dibuka. Coba lagi
+    sebentar lagi, atau hubungi FixPoint lewat WhatsApp.</p>
+{% else %}
+<h2 class="auth-title">Persetujuan Estimasi Servis</h2>
+<p class="text-muted">FixPoint meminta persetujuanmu sebelum melanjutkan
+    pengerjaan unit ini.</p>
+
+<dl class="kv">
+    <dt>Nomor nota</dt><dd>#{{ persetujuan.id_servis }}</dd>
+    <dt>Perangkat</dt>
+    <dd>{{ persetujuan.jenis_perangkat }} {{ persetujuan.merek }} {{ persetujuan.model }}
+        {% if imei_samar %}<small class="d-block text-muted">IMEI/seri {{ imei_samar }}</small>{% endif %}</dd>
+    <dt>Keluhan</dt><dd>{{ keluhan_ringkas }}</dd>
+</dl>
+
+<h3 class="subhead mt-3">Rincian estimasi</h3>
+{% for item in rincian %}
+<div class="cost-row">
+    <span>{{ item.nama }} × {{ item.jumlah }} {{ item.satuan }}
+        <small class="text-muted">@ {{ ui.money(item.harga_satuan) }}</small></span>
+    <strong class="money">{{ ui.money(item.subtotal) }}</strong>
+</div>
+{% endfor %}
+<div class="cost-row"><span>Biaya jasa</span>
+    <strong class="money">{{ ui.money(persetujuan.estimasi_jasa) }}</strong></div>
+<div class="cost-total"><span>Total estimasi</span>
+    <strong class="money">{{ ui.money(persetujuan.estimasi_total) }}</strong></div>
+<p class="text-muted small-note">Angka di atas adalah estimasi yang
+    dikunci saat tautan ini dibuat. Bila di tengah pengerjaan ada
+    perubahan biaya, FixPoint akan menghubungimu lagi.</p>
+
+{% if keadaan == 'menunggu' %}
+<form method="POST" class="persetujuan-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3">
+        <label class="form-label" for="catatan_pelanggan">Catatan untuk FixPoint (opsional)</label>
+        <textarea name="catatan_pelanggan" id="catatan_pelanggan"
+                  class="form-control" rows="2" maxlength="255"
+                  placeholder="mis. Tolong kerjakan yang paling penting dulu"></textarea>
+    </div>
+    <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="konfirmasi"
+               value="1" id="konfirmasi" required>
+        <label class="form-check-label" for="konfirmasi">
+            Saya sudah membaca rincian estimasi di atas dan paham jawaban
+            ini tidak bisa diubah lagi lewat tautan yang sama.</label>
+    </div>
+    <div class="persetujuan-aksi">
+        <button type="submit" name="jawaban" value="disetujui"
+                class="btn btn-primary">Setuju, Lanjutkan Servis</button>
+        <button type="submit" name="jawaban" value="ditolak"
+                class="btn btn-outline-secondary">Tolak Estimasi</button>
+    </div>
+</form>
+{% elif keadaan == 'terkirim' %}
+<div class="alert {% if persetujuan.status == 'disetujui' %}alert-success{% else %}alert-warning{% endif %} mt-3" role="status">
+    {% if persetujuan.status == 'disetujui' %}
+    Terima kasih, estimasi sudah kamu setujui. Pengerjaan unitmu kami
+    lanjutkan.
+    {% else %}
+    Jawabanmu sudah kami terima: estimasi ditolak. FixPoint akan
+    menghubungimu untuk langkah berikutnya.
+    {% endif %}
+</div>
+{% else %}
+<div class="alert alert-info mt-3" role="status">
+    Tautan ini sudah dijawab: estimasi
+    <strong>{{ 'disetujui' if persetujuan.status == 'disetujui' else 'ditolak' }}</strong>{% if persetujuan.dijawab_pada %}
+    pada {{ persetujuan.dijawab_pada }}{% endif %}. Jawaban tidak bisa
+    diubah lagi lewat tautan ini. Hubungi FixPoint bila ada yang perlu
+    diubah.
+</div>
+{% endif %}
+{% endif %}
+
+<p class="auth-alt">Sudah punya nomor nota?
+    <a href="{{ url_for('nota.cek') }}">Cek status servis</a>
+</p>
+{% endblock %}

@@ -55,10 +55,19 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label" for="nomor_seri">Nomor Seri / IMEI</label>
+            <label class="form-label" for="nomor_seri">Nomor Seri</label>
             <input type="text" name="nomor_seri" id="nomor_seri"
                    class="form-control"
                    placeholder="Opsional">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="imei">IMEI (opsional)</label>
+            <input type="text" name="imei" id="imei"
+                   class="form-control" maxlength="32" inputmode="numeric"
+                   placeholder="15 digit, cek dengan *#06#"
+                   value="">
+            <small class="text-muted">IMEI penuh hanya tampil untuk pengguna login dan di nota, tidak di halaman publik.</small>
         </div>
 
         <div class="mb-3">

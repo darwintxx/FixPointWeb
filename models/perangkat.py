@@ -25,20 +25,25 @@ class Perangkat(BaseModel):
     def daftar_pelanggan(self):
         return self._fetch_all("SELECT * FROM pelanggan ORDER BY nama ASC")
 
-    def tambah(self, id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan):
+    def tambah(self, id_pelanggan, jenis, merek, model, nomor_seri,
+               kelengkapan, imei=None):
         return self._execute(
             """INSERT INTO perangkat
-               (id_pelanggan, jenis_perangkat, merek, model, nomor_seri, kelengkapan)
-               VALUES (%s,%s,%s,%s,%s,%s)""",
-            (id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan)
+               (id_pelanggan, jenis_perangkat, merek, model, nomor_seri,
+                kelengkapan, imei)
+               VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+            (id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan,
+             imei or None)
         )
 
-    def ubah(self, id_perangkat, id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan):
+    def ubah(self, id_perangkat, id_pelanggan, jenis, merek, model,
+             nomor_seri, kelengkapan, imei=None):
         return self._execute(
             """UPDATE perangkat SET id_pelanggan=%s, jenis_perangkat=%s,
-               merek=%s, model=%s, nomor_seri=%s, kelengkapan=%s
+               merek=%s, model=%s, nomor_seri=%s, kelengkapan=%s, imei=%s
                WHERE id_perangkat=%s""",
-            (id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan, id_perangkat)
+            (id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan,
+             imei or None, id_perangkat)
         )
 
     def hapus(self, id_perangkat):

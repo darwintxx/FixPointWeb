@@ -13,7 +13,7 @@
     {% if perangkat %}
     <div class="table-responsive">
         <table class="table table-hover align-middle">
-            <thead><tr><th>Perangkat</th><th>Pemilik</th><th>Jenis</th><th>Nomor Seri</th><th class="text-end">Aksi</th></tr></thead>
+            <thead><tr><th>Perangkat</th><th>Pemilik</th><th>Jenis</th><th>Nomor Seri / IMEI</th><th class="text-end">Aksi</th></tr></thead>
             <tbody>
                 {% for p in perangkat %}
                 <tr>
@@ -21,7 +21,7 @@
                         <small class="d-block text-muted">ID #{{ p.id_perangkat }}</small></td>
                     <td>{{ ui.who(p.nama_pelanggan) }}</td>
                     <td><span class="tag">{{ p.jenis_perangkat }}</span></td>
-                    <td class="mono">{{ p.nomor_seri or '-' }}</td>
+                    <td class="mono">{{ p.nomor_seri or '-' }}{% if p.imei %}<small class="d-block text-muted">IMEI {{ p.imei }}</small>{% endif %}</td>
                     <td class="text-end">{{ ui.actions(url_for('perangkat.edit', id=p.id_perangkat),
                         url_for('perangkat.hapus', id=p.id_perangkat), 'perangkat ' ~ p.merek ~ ' ' ~ p.model) }}</td>
                 </tr>

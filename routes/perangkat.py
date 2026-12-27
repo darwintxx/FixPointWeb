@@ -17,10 +17,11 @@ def _ambil_form():
         request.form.get("model", "").strip(),
         request.form.get("nomor_seri", "").strip(),
         request.form.get("kelengkapan", "").strip(),
+        request.form.get("imei", "").strip(),
     )
 
 
-def _valid(id_pelanggan, jenis, merek, model, nomor_seri):
+def _valid(id_pelanggan, jenis, merek, model, nomor_seri, imei=''):
     if not id_pelanggan:
         return "Pilih pelanggan terlebih dahulu!"
     if jenis not in JENIS:
@@ -29,6 +30,8 @@ def _valid(id_pelanggan, jenis, merek, model, nomor_seri):
         return "Merek dan model wajib diisi!"
     if len(merek) > 50 or len(model) > 100 or len(nomor_seri) > 100:
         return "Merek maksimal 50 karakter, model dan nomor seri maksimal 100 karakter!"
+    if len(imei) > 32:
+        return "IMEI maksimal 32 karakter!"
     return None
 
 
@@ -48,14 +51,14 @@ def index():
 @perangkat_bp.route("/perangkat/tambah", methods=["GET", "POST"])
 def tambah():
     if request.method == "POST":
-        id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan = _ambil_form()
-        pesan = _valid(id_pelanggan, jenis, merek, model, nomor_seri)
+        id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan, imei = _ambil_form()
+        pesan = _valid(id_pelanggan, jenis, merek, model, nomor_seri, imei)
         if pesan:
             flash(pesan, "danger")
             return redirect(url_for("perangkat.tambah"))
         try:
             perangkat_model.tambah(id_pelanggan, jenis, merek, model,
-                                   nomor_seri, kelengkapan)
+                                   nomor_seri, kelengkapan, imei)
         except mysql.connector.IntegrityError:
             flash("Pelanggan yang dipilih tidak ditemukan!", "danger")
             return redirect(url_for("perangkat.tambah"))
@@ -83,8 +86,8 @@ def tambah():
 @perangkat_bp.route("/perangkat/edit/<int:id>", methods=["GET", "POST"])
 def edit(id):
     if request.method == "POST":
-        id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan = _ambil_form()
-        pesan = _valid(id_pelanggan, jenis, merek, model, nomor_seri)
+        id_pelanggan, jenis, merek, model, nomor_seri, kelengkapan, imei = _ambil_form()
+        pesan = _valid(id_pelanggan, jenis, merek, model, nomor_seri, imei)
         if pesan:
             flash(pesan, "danger")
             return redirect(url_for("perangkat.edit", id=id))
@@ -93,7 +96,7 @@ def edit(id):
                 flash("Perangkat tidak ditemukan!", "warning")
                 return redirect(url_for("perangkat.index"))
             perangkat_model.ubah(id, id_pelanggan, jenis, merek, model,
-                                 nomor_seri, kelengkapan)
+                                 nomor_seri, kelengkapan, imei)
         except mysql.connector.IntegrityError:
             flash("Pelanggan yang dipilih tidak ditemukan!", "danger")
             return redirect(url_for("perangkat.edit", id=id))

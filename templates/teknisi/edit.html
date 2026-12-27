@@ -58,6 +58,20 @@
                 </option>
             </select>
         </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="persen_komisi">Komisi dari biaya jasa (%)</label>
+            <input type="number"
+                   name="persen_komisi" id="persen_komisi"
+                   class="form-control"
+                   min="0" max="100" step="0.01" inputmode="decimal"
+                   value="{{ '%g'|format((teknisi.persen_komisi or 0)|float) }}"
+                   required aria-describedby="persen_komisi_bantuan">
+            <small class="form-text" id="persen_komisi_bantuan">
+                Diisi 0 sampai 100. Persen baru hanya berlaku untuk servis
+                yang belum selesai. Komisi yang sudah tercatat tidak berubah.
+            </small>
+        </div>
         <div class="form-actions">
 
         <button type="submit" class="btn btn-primary">

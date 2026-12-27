@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{% block title %}Kasir | FixPoint{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Kasir Penjualan</h2>
+        <p>Jual aksesoris dan sparepart langsung, terpisah dari transaksi servis. Stok berkurang otomatis.</p></div>
+</div>
+
+<div class="kasir-grid">
+    <section class="panel-card" aria-labelledby="kasirBarangTitle">
+        <div class="panel-head"><div><h3 id="kasirBarangTitle">Barang</h3>
+            <p>Pilih barang dari stok sparepart, lalu atur jumlahnya di keranjang.</p></div></div>
+        <div class="mb-3">
+            <label class="form-label" for="kasirCari">Cari barang</label>
+            <input type="search" id="kasirCari" class="form-control"
+                   placeholder="Nama atau kategori barang" autocomplete="off">
+        </div>
+        {% if barang %}
+        <ul class="kasir-barang-list" id="kasirBarangList">
+            {% for b in barang %}
+            <li class="kasir-barang" data-cari="{{ (b.nama_sparepart ~ ' ' ~ (b.kategori or ''))|lower }}">
+                <div class="kasir-barang-copy">
+                    <strong>{{ b.nama_sparepart }}</strong>
+                    <small>{{ b.kategori or 'Tanpa kategori' }} · stok {{ b.stok }} {{ b.satuan or '' }}</small>
+                </div>
+                <span class="money kasir-barang-harga">{{ ui.money(b.harga_jual) }}</span>
+                <button type="button" class="btn btn-outline-secondary kasir-tambah"
+                        data-id="{{ b.id_sparepart }}"
+                        data-nama="{{ b.nama_sparepart }}"
+                        data-harga="{{ b.harga_jual|float }}"
+                        data-stok="{{ b.stok }}"
+                        data-satuan="{{ b.satuan or '' }}"
+                        {% if b.stok <= 0 %}disabled{% endif %}
+                        aria-label="Tambah {{ b.nama_sparepart }} ke keranjang">
+                    {{ 'Stok habis' if b.stok <= 0 else 'Tambah' }}</button>
+            </li>
+            {% endfor %}
+        </ul>
+        <p class="text-muted mb-0" id="kasirBarangKosong" hidden>
+            Tidak ada barang yang cocok dengan pencarian itu.</p>
+        {% else %}
+        {{ ui.empty('Belum ada barang', 'Daftarkan sparepart terlebih dahulu, lalu barangnya bisa dijual di kasir ini.') }}
+        {% endif %}
+    </section>
+
+    <section class="panel-card kasir-keranjang-card" aria-labelledby="kasirKeranjangTitle">
+        <div class="panel-head"><div><h3 id="kasirKeranjangTitle">Keranjang</h3>
+            <p>Periksa item, total, dan uang bayar sebelum dicatat.</p></div></div>
+        <form method="POST" action="{{ url_for('kasir.checkout') }}" id="kasirForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div id="kasirKeranjang" aria-live="polite">
+                <p class="text-muted mb-0" id="kasirKeranjangKosong">
+                    Keranjang masih kosong. Tambahkan barang dari daftar di samping.</p>
+            </div>
+            <div class="cost-total kasir-total-row"><span>Total belanja</span>
+                <strong class="money" id="kasirTotal">Rp 0</strong></div>
+            <div class="mb-3">
+                <label class="form-label" for="nama_pembeli">Nama pembeli (opsional)</label>
+                <input type="text" name="nama_pembeli" id="nama_pembeli"
+                       class="form-control" maxlength="100"
+                       placeholder="Kosongkan untuk pembeli umum">
+            </div>
+            <div class="row g-3">
+                <div class="col-6">
+                    <label class="form-label" for="metode">Metode bayar</label>
+                    <select name="metode" id="metode" class="form-select">
+                        {% for m in metode_bayar %}<option>{{ m }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="bayar">Uang bayar (Rp)</label>
+                    <input type="number" name="bayar" id="bayar" class="form-control"
+                           min="0" step="1" value="0" required>
+                </div>
+            </div>
+            <div class="cost-row"><span>Kembalian</span>
+                <strong class="money" id="kasirKembalian">Rp 0</strong></div>
+            <p class="text-muted small-note" id="kasirPeringatan" role="status"></p>
+            <button type="submit" class="btn btn-primary w-100" id="kasirCheckout" disabled>
+                Catat Penjualan</button>
+            <noscript><p class="text-muted small-note mt-2">
+                Keranjang kasir butuh JavaScript aktif di browser.</p></noscript>
+        </form>
+    </section>
+</div>
+
+<section class="panel-card mt-3" aria-labelledby="kasirRiwayatTitle">
+    <div class="panel-head"><div><h3 id="kasirRiwayatTitle">Riwayat penjualan</h3>
+        <p>Penjualan langsung terakhir. Nota bisa dicetak ulang dari sini.</p></div>
+        <span class="tag">{{ riwayat|length }} penjualan</span></div>
+    {% if riwayat %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Nota</th><th>Waktu</th><th>Pembeli</th>
+                <th class="text-end">Item</th><th>Metode</th>
+                <th class="text-end">Total</th><th>Oleh</th><th></th></tr></thead>
+            <tbody>
+                {% for p in riwayat %}
+                <tr>
+                    <td class="mono">JUAL #{{ p.id_penjualan }}</td>
+                    <td class="text-nowrap">{{ p.waktu or '-' }}</td>
+                    <td>{{ p.nama_pembeli or 'Pembeli umum' }}</td>
+                    <td class="money text-end">{{ p.total_item }}</td>
+                    <td><span class="tag">{{ p.metode }}</span></td>
+                    <td class="money text-end"><strong>{{ ui.money(p.total) }}</strong></td>
+                    <td>{{ p.dibuat_oleh or '-' }}</td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline-secondary"
+                           href="{{ url_for('kasir.nota', id=p.id_penjualan) }}">Nota</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-foot">Geser tabel ke samping untuk melihat total dan tombol nota.</p>
+    {% else %}
+    {{ ui.empty('Belum ada penjualan', 'Penjualan langsung yang dicatat di kasir akan tampil di sini.') }}
+    {% endif %}
+</section>
+{% endblock %}

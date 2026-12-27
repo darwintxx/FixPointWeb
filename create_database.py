@@ -41,6 +41,7 @@ try:
             merek VARCHAR(50) NOT NULL,
             model VARCHAR(100) NOT NULL,
             nomor_seri VARCHAR(100),
+            imei VARCHAR(32),
             kelengkapan TEXT,
             CONSTRAINT fk_perangkat_pelanggan FOREIGN KEY (id_pelanggan)
                 REFERENCES pelanggan(id_pelanggan)
@@ -51,7 +52,8 @@ try:
             nama_teknisi VARCHAR(100) NOT NULL,
             no_telepon VARCHAR(20),
             keahlian VARCHAR(100),
-            status ENUM('Aktif','Tidak Aktif') DEFAULT 'Aktif'
+            status ENUM('Aktif','Tidak Aktif') DEFAULT 'Aktif',
+            persen_komisi DECIMAL(5,2) NOT NULL DEFAULT 0
         ) ENGINE=InnoDB""",
         """CREATE TABLE IF NOT EXISTS transaksi_servis (
             id_servis INT AUTO_INCREMENT PRIMARY KEY,
@@ -66,6 +68,11 @@ try:
             garansi_hari INT NOT NULL DEFAULT 30,
             status_servis ENUM('Menunggu','Diproses','Menunggu Sparepart',
                 'Selesai','Diambil','Dibatalkan') DEFAULT 'Menunggu',
+            komisi_persen_snapshot DECIMAL(5,2) NULL DEFAULT NULL,
+            komisi_nominal_snapshot DECIMAL(12,2) NULL DEFAULT NULL,
+            komisi_teknisi_snapshot INT NULL DEFAULT NULL,
+            tanda_tangan MEDIUMTEXT,
+            pola_kunci VARCHAR(32),
             CONSTRAINT fk_transaksi_perangkat FOREIGN KEY (id_perangkat)
                 REFERENCES perangkat(id_perangkat)
                 ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -89,6 +96,7 @@ try:
             id_sparepart INT NOT NULL,
             jumlah INT NOT NULL,
             harga_satuan DECIMAL(12,2) NOT NULL,
+            harga_beli_satuan DECIMAL(12,2) NULL DEFAULT NULL,
             subtotal DECIMAL(12,2) NOT NULL,
             CONSTRAINT fk_detail_transaksi FOREIGN KEY (id_servis)
                 REFERENCES transaksi_servis(id_servis)
@@ -133,6 +141,52 @@ try:
                 REFERENCES sparepart(id_sparepart)
                 ON UPDATE CASCADE ON DELETE CASCADE
         ) ENGINE=InnoDB""",
+        """CREATE TABLE IF NOT EXISTS penjualan (
+            id_penjualan INT AUTO_INCREMENT PRIMARY KEY,
+            nama_pembeli VARCHAR(100),
+            total DECIMAL(12,2) NOT NULL DEFAULT 0,
+            bayar DECIMAL(12,2) NOT NULL DEFAULT 0,
+            kembalian DECIMAL(12,2) NOT NULL DEFAULT 0,
+            metode VARCHAR(20) NOT NULL DEFAULT 'Tunai',
+            dibuat_oleh VARCHAR(50),
+            waktu TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB""",
+        """CREATE TABLE IF NOT EXISTS detail_penjualan (
+            id_detail_penjualan INT AUTO_INCREMENT PRIMARY KEY,
+            id_penjualan INT NOT NULL,
+            id_sparepart INT,
+            nama_sparepart VARCHAR(100) NOT NULL,
+            satuan VARCHAR(20),
+            jumlah INT NOT NULL,
+            harga_jual_satuan DECIMAL(12,2) NOT NULL DEFAULT 0,
+            harga_beli_satuan DECIMAL(12,2) NOT NULL DEFAULT 0,
+            subtotal DECIMAL(12,2) NOT NULL DEFAULT 0,
+            CONSTRAINT fk_detail_penjualan_penjualan FOREIGN KEY (id_penjualan)
+                REFERENCES penjualan(id_penjualan)
+                ON UPDATE CASCADE ON DELETE CASCADE,
+            CONSTRAINT fk_detail_penjualan_sparepart FOREIGN KEY (id_sparepart)
+                REFERENCES sparepart(id_sparepart)
+                ON UPDATE CASCADE ON DELETE SET NULL
+        ) ENGINE=InnoDB""",
+        """CREATE TABLE IF NOT EXISTS persetujuan_estimasi (
+            id_persetujuan INT AUTO_INCREMENT PRIMARY KEY,
+            id_servis INT NOT NULL,
+            token_hash CHAR(64) NOT NULL,
+            token_aktif INT NOT NULL DEFAULT 1,
+            status VARCHAR(20) NOT NULL DEFAULT 'menunggu',
+            estimasi_jasa DECIMAL(12,2) NOT NULL DEFAULT 0,
+            estimasi_sparepart DECIMAL(12,2) NOT NULL DEFAULT 0,
+            estimasi_total DECIMAL(12,2) NOT NULL DEFAULT 0,
+            rincian_snapshot TEXT,
+            catatan_pelanggan VARCHAR(255),
+            dibuat_oleh VARCHAR(50),
+            dibuat_pada TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            kedaluwarsa_pada DATETIME,
+            dijawab_pada DATETIME,
+            CONSTRAINT fk_persetujuan_transaksi FOREIGN KEY (id_servis)
+                REFERENCES transaksi_servis(id_servis)
+                ON UPDATE CASCADE ON DELETE CASCADE
+        ) ENGINE=InnoDB""",
         """CREATE TABLE IF NOT EXISTS foto_transaksi (
             id_foto INT AUTO_INCREMENT PRIMARY KEY,
             id_servis INT NOT NULL,
@@ -149,7 +203,7 @@ try:
     for statement in statements:
         cursor.execute(statement)
     connection.commit()
-    print("Database dan 11 tabel FixPoint berhasil diperiksa/dibuat.")
+    print("Database dan 14 tabel FixPoint berhasil diperiksa/dibuat.")
 finally:
     cursor.close()
     connection.close()

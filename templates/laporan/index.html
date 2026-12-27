@@ -5,7 +5,7 @@
 {% block content %}
 <div class="page-header">
     <div><h2>Laporan Servis</h2>
-        <p>Rekap transaksi dan nilai servis per periode. Filter memakai tanggal masuk.</p></div>
+        <p>Omzet, laba, dan komisi teknisi per periode, termasuk penjualan kasir. Filter servis memakai tanggal masuk, penjualan memakai tanggal transaksi kasir.</p></div>
     <div class="d-flex gap-2 flex-wrap">
         <a class="btn btn-success"
            href="{{ url_for('laporan.export_excel', tanggal_mulai=tanggal_mulai, tanggal_akhir=tanggal_akhir, status=status) }}">
@@ -50,17 +50,106 @@
 <section class="kpi-strip" aria-label="Ringkasan laporan">
     <div class="kpi"><span class="kpi-label">Total transaksi</span>
         <strong>{{ total_transaksi }}</strong>
-        <small>{{ tanggal_mulai or 'awal' }} – {{ tanggal_akhir or 'sekarang' }}</small></div>
+        <small>{{ tanggal_mulai or 'awal' }} sampai {{ tanggal_akhir or 'sekarang' }}</small></div>
     <div class="kpi"><span class="kpi-label">Selesai / diambil</span>
-        <strong>{{ servis_selesai }}</strong><small>pekerjaan tuntas</small></div>
-    <div class="kpi"><span class="kpi-label">Masih berjalan</span>
-        <strong>{{ servis_berjalan }}</strong><small>menunggu &amp; diproses</small></div>
-    <div class="kpi"><span class="kpi-label">Biaya jasa</span>
-        <strong class="kpi-money">{{ ui.money(total_biaya_jasa) }}</strong><small>dari transaksi terfilter</small></div>
-    <div class="kpi"><span class="kpi-label">Nilai total</span>
-        <strong class="kpi-money text-accent">{{ ui.money(total_pendapatan) }}</strong>
-        <small>jasa + sparepart {{ ui.money(total_sparepart) }}</small></div>
+        <strong>{{ servis_selesai }}</strong>
+        <small>{{ servis_berjalan }} masih berjalan</small></div>
+    <div class="kpi"><span class="kpi-label">Omzet</span>
+        <strong class="kpi-money">{{ ui.money(total_omzet) }}</strong>
+        <small>servis {{ ui.money(omzet_servis) }} + penjualan kasir {{ ui.money(omzet_penjualan) }}</small></div>
+    <div class="kpi"><span class="kpi-label">Laba kotor</span>
+        <strong class="kpi-money text-accent">{{ ui.money(total_laba_kotor) }}</strong>
+        <small>margin {{ ('%.1f'|format(margin_persen)).replace('.', ',') }}% dari omzet</small></div>
+    <div class="kpi"><span class="kpi-label">Laba setelah komisi</span>
+        <strong class="kpi-money">{{ ui.money(total_laba_setelah_komisi) }}</strong>
+        <small>komisi teknisi {{ ui.money(total_komisi) }}</small></div>
 </section>
+
+<div class="laporan-grid">
+    <section class="panel-card">
+        <div class="panel-head">
+            <div><h3>Rincian laba</h3>
+                <p>Dari transaksi yang sesuai filter. Transaksi Dibatalkan tidak dihitung.</p></div>
+        </div>
+        <div class="cost-row"><span>Omzet servis</span>
+            <strong class="money">{{ ui.money(omzet_servis) }}</strong></div>
+        <div class="cost-row"><span>Omzet penjualan kasir ({{ jumlah_penjualan }} transaksi)</span>
+            <strong class="money">{{ ui.money(omzet_penjualan) }}</strong></div>
+        <div class="cost-total"><span>Omzet gabungan</span>
+            <strong class="money">{{ ui.money(total_omzet) }}</strong></div>
+        <div class="cost-row"><span>Biaya jasa</span>
+            <strong class="money">{{ ui.money(total_biaya_jasa) }}</strong></div>
+        <div class="cost-row"><span>Penjualan sparepart</span>
+            <strong class="money">{{ ui.money(total_sparepart) }}</strong></div>
+        <div class="cost-row"><span>Modal sparepart</span>
+            <strong class="money">{{ ui.money(total_modal_sparepart) }}</strong></div>
+        <div class="cost-row"><span>Margin sparepart</span>
+            <strong class="money">{{ ui.money(total_margin_sparepart) }}</strong></div>
+        <div class="cost-row"><span>Laba kotor servis</span>
+            <strong class="money">{{ ui.money(laba_servis) }}</strong></div>
+        <div class="cost-row"><span>Modal penjualan kasir</span>
+            <strong class="money">{{ ui.money(modal_penjualan) }}</strong></div>
+        <div class="cost-row"><span>Laba penjualan kasir</span>
+            <strong class="money">{{ ui.money(laba_penjualan) }}</strong></div>
+        <div class="cost-total"><span>Laba kotor gabungan</span>
+            <strong class="money">{{ ui.money(total_laba_kotor) }}</strong></div>
+        <div class="cost-row"><span>Margin laba kotor</span>
+            <strong class="money">{{ ('%.1f'|format(margin_persen)).replace('.', ',') }}%</strong></div>
+        <div class="cost-row"><span>Komisi teknisi</span>
+            <strong class="money">{{ ui.money(total_komisi) }}</strong></div>
+        <div class="cost-total"><span>Laba setelah komisi</span>
+            <strong class="money">{{ ui.money(total_laba_setelah_komisi) }}</strong></div>
+        <p class="text-muted small-note laporan-catatan">
+            Laba kotor adalah biaya jasa ditambah margin sparepart.
+            Harga beli sparepart dikunci saat sparepart dipakai, jadi
+            mengubah harga beli sesudahnya tidak mengubah modal lama.
+            Data lama sebelum fitur ini memakai harga beli saat migrasi
+            pertama berjalan. Penjualan kasir mengikuti rentang tanggal
+            yang sama dan hanya ikut bila filter status kosong, karena
+            penjualan tidak punya status servis. Komisi teknisi hanya
+            dari biaya jasa servis, tidak berlaku untuk penjualan kasir.
+        </p>
+    </section>
+
+    <section class="panel-card">
+        <div class="panel-head">
+            <div><h3>Rekap komisi teknisi</h3>
+                <p>Dari biaya jasa transaksi Selesai dan Diambil pada filter ini.</p></div>
+            <span class="tag">{{ rekap_komisi|length }} teknisi</span>
+        </div>
+        {% if rekap_komisi %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle komisi-table">
+                <thead><tr><th>Teknisi</th><th class="text-end">Transaksi</th>
+                    <th class="text-end">Persen</th>
+                    <th class="text-end">Biaya Jasa</th>
+                    <th class="text-end">Komisi</th></tr></thead>
+                <tbody>
+                    {% for grup in rekap_komisi %}
+                    <tr>
+                        <td><strong>{{ grup.nama_teknisi }}</strong></td>
+                        <td class="money text-end">{{ grup.jumlah_transaksi }}</td>
+                        <td class="money text-end">{{ grup.persen_label }}</td>
+                        <td class="money text-end">{{ ui.money(grup.total_biaya_jasa) }}</td>
+                        <td class="money text-end"><strong>{{ ui.money(grup.total_komisi) }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="table-foot">Geser tabel ke samping untuk melihat persen, biaya jasa, dan komisi.</p>
+        {% else %}
+        {{ ui.empty('Belum ada komisi', 'Belum ada transaksi Selesai atau Diambil pada filter ini, jadi belum ada komisi yang tercatat.') }}
+        {% endif %}
+        <p class="text-muted small-note laporan-catatan">
+            Persen dan nominal komisi dikunci saat servis pertama kali
+            Selesai atau Diambil. Mengubah persen teknisi sesudahnya
+            tidak mengubah riwayat. Transaksi lama yang sudah selesai
+            sebelum fitur ini memakai persen teknisi saat migrasi pertama
+            (bawaan 0%). Persen diatur admin di menu Teknisi.
+        </p>
+    </section>
+</div>
 
 <section class="panel-card">
     <div class="panel-head">
@@ -69,10 +158,12 @@
     </div>
     {% if laporan %}
     <div class="table-responsive">
-        <table class="table table-hover align-middle">
+        <table class="table table-hover align-middle laporan-table">
             <thead><tr><th>ID</th><th>Tanggal Masuk</th><th>Perangkat / Pelanggan</th>
                 <th>Teknisi</th><th>Status</th><th class="text-end">Biaya Jasa</th>
-                <th class="text-end">Sparepart</th><th class="text-end">Total</th></tr></thead>
+                <th class="text-end">Sparepart</th><th class="text-end">Modal</th>
+                <th class="text-end">Laba Kotor</th><th class="text-end">Komisi</th>
+                <th class="text-end">Total</th></tr></thead>
             <tbody>
                 {% for item in laporan %}
                 <tr>
@@ -84,14 +175,55 @@
                     <td>{{ ui.pill(item.status_servis) }}</td>
                     <td class="money text-end">{{ ui.money(item.biaya_jasa) }}</td>
                     <td class="money text-end">{{ ui.money(item.total_sparepart) }}</td>
+                    <td class="money text-end">{{ ui.money(item.modal_sparepart) }}</td>
+                    <td class="money text-end">{{ ui.money(item.laba_kotor) }}</td>
+                    <td class="money text-end">{{ ui.money(item.komisi) }}</td>
                     <td class="money text-end"><strong>{{ ui.money(item.total_biaya) }}</strong></td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    <p class="table-foot">Geser tabel ke samping untuk melihat modal, laba, dan komisi.</p>
     {% else %}
     {{ ui.empty('Tidak ada transaksi', 'Tidak ada data untuk periode dan status yang dipilih. Coba longgarkan filternya.') }}
+    {% endif %}
+</section>
+
+<section class="panel-card mt-3">
+    <div class="panel-head">
+        <div><h3>Penjualan kasir</h3>
+            <p>Aksesoris dan sparepart yang dijual langsung pada periode ini.</p></div>
+        <span class="tag">{{ jumlah_penjualan }} penjualan</span>
+    </div>
+    {% if penjualan %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Nota</th><th>Waktu</th><th>Pembeli</th>
+                <th>Metode</th><th class="text-end">Item</th>
+                <th class="text-end">Modal</th><th class="text-end">Laba</th>
+                <th class="text-end">Total</th></tr></thead>
+            <tbody>
+                {% for item in penjualan %}
+                <tr>
+                    <td class="mono text-muted">JUAL #{{ item.id_penjualan }}</td>
+                    <td class="text-nowrap">{{ item.waktu or '-' }}</td>
+                    <td>{{ item.nama_pembeli or 'Pembeli umum' }}</td>
+                    <td><span class="tag">{{ item.metode }}</span></td>
+                    <td class="money text-end">{{ item.total_item }}</td>
+                    <td class="money text-end">{{ ui.money(item.modal) }}</td>
+                    <td class="money text-end">{{ ui.money(item.laba) }}</td>
+                    <td class="money text-end"><strong>{{ ui.money(item.total) }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="table-foot">Geser tabel ke samping untuk melihat modal, laba, dan total.</p>
+    {% elif status %}
+    {{ ui.empty('Penjualan tidak ditampilkan', 'Filter status servis sedang aktif, jadi ringkasan di atas murni servis. Kosongkan filter status untuk melihat penjualan kasir.') }}
+    {% else %}
+    {{ ui.empty('Belum ada penjualan kasir', 'Tidak ada penjualan langsung pada periode ini. Penjualan dari menu Kasir akan tampil di sini.') }}
     {% endif %}
 </section>
 {% endblock %}

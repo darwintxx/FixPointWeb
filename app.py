@@ -2,6 +2,7 @@ import secrets
 
 from flask import (Flask, abort, flash, redirect, render_template, request,
                    session, url_for)
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from models import Pelanggan, Perangkat, Teknisi, Sparepart, TransaksiServis
@@ -16,9 +17,15 @@ from routes.perangkat import perangkat_bp
 from routes.pelanggan import pelanggan_bp
 from routes.auth import auth_bp
 from routes.nota import nota_bp
+from routes.kasir import kasir_bp
+from routes.persetujuan import persetujuan_bp
 
 app = Flask(__name__)
 app.config.from_object(Config)
+# Di belakang proxy Railway, skema/host publik datang lewat header
+# X-Forwarded-*. Tanpa ini request.url_root terbaca http dan domain
+# internal, sehingga tautan WhatsApp dan QR cek nota salah alamat.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 # Batas unggahan foto kondisi unit (form foto maksimal 5 MB).
 app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 
@@ -30,6 +37,8 @@ app.register_blueprint(perangkat_bp)
 app.register_blueprint(pelanggan_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(nota_bp)
+app.register_blueprint(kasir_bp)
+app.register_blueprint(persetujuan_bp)
 
 
 # --- Perlindungan CSRF sederhana untuk semua form POST ---
@@ -46,7 +55,8 @@ def periksa_csrf():
 
 
 # Halaman yang boleh dibuka tanpa login.
-ENDPOINT_PUBLIK = {"auth.login", "auth.setup", "nota.cek", "static"}
+ENDPOINT_PUBLIK = {"auth.login", "auth.setup", "nota.cek",
+                   "persetujuan.publik", "static"}
 
 
 @app.before_request
@@ -82,12 +92,16 @@ AREA_ENDPOINT = {
     "transaksi.tambah_foto": "foto",
     "transaksi.hapus_foto": "foto",
     "nota.cetak": "nota_cetak",
+    "nota.struk": "nota_cetak",
     "auth.pengguna": "pengguna",
     "auth.detail_pengguna": "pengguna",
     "auth.reset_password": "pengguna",
     "auth.hapus_pengguna": "pengguna",
     "auth.ubah_peran": "pengguna",
     "auth.backup_database": "backup",
+    # Membuat link persetujuan sama haknya dengan mengelola transaksi;
+    # halaman publiknya sendiri tanpa login (ENDPOINT_PUBLIK).
+    "persetujuan.buat": "transaksi_kelola",
 }
 AREA_BLUEPRINT = {
     "pelanggan": "pelanggan",
@@ -95,6 +109,7 @@ AREA_BLUEPRINT = {
     "teknisi": "teknisi",
     "sparepart": "sparepart",
     "laporan": "laporan",
+    "kasir": "kasir",
 }
 
 

@@ -1,5 +1,46 @@
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from .base_model import BaseModel, pola_pencarian
+
+STATUS_KOMISI = ("Selesai", "Diambil")
+
+
+def hitung_komisi(biaya_jasa, persen_komisi):
+    """Nominal komisi dari biaya jasa, dibulatkan ke sen terdekat."""
+    jasa = Decimal(str(biaya_jasa or 0))
+    persen = Decimal(str(persen_komisi or 0))
+    return (jasa * persen / Decimal("100")).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def snapshot_komisi(cursor, transaksi, status_baru):
+    """Kunci persen, nominal, dan teknisi komisi pada transaksi.
+
+    Hanya diisi saat pertama kali masuk Selesai/Diambil dan snapshot
+    masih kosong, supaya mengubah persen teknisi, biaya jasa, atau
+    teknisi sesudahnya tidak mengubah riwayat komisi. Mengembalikan
+    True bila snapshot baru ditulis. Cursor dipakai bersama perubahan
+    statusnya agar satu transaksi database.
+    """
+    if status_baru not in STATUS_KOMISI:
+        return False
+    if transaksi.get("komisi_persen_snapshot") is not None:
+        return False
+    cursor.execute(
+        "SELECT persen_komisi FROM teknisi WHERE id_teknisi=%s",
+        (transaksi["id_teknisi"],),
+    )
+    baris = cursor.fetchone()
+    persen = Decimal(str((baris or {}).get("persen_komisi") or 0))
+    nominal = hitung_komisi(transaksi.get("biaya_jasa"), persen)
+    cursor.execute(
+        """UPDATE transaksi_servis
+           SET komisi_persen_snapshot=%s, komisi_nominal_snapshot=%s,
+               komisi_teknisi_snapshot=%s
+           WHERE id_servis=%s AND komisi_persen_snapshot IS NULL""",
+        (persen, nominal, transaksi["id_teknisi"],
+         transaksi["id_servis"]),
+    )
+    return True
 
 
 class TransaksiServis(BaseModel):
@@ -46,12 +87,35 @@ class TransaksiServis(BaseModel):
     def ubah_status(self, id_servis, status, tanggal_selesai=None):
         if status not in self.STATUS:
             raise ValueError("Status servis tidak valid.")
-        return self._execute(
-            """UPDATE transaksi_servis
-               SET status_servis=%s, tanggal_selesai=%s
-               WHERE id_servis=%s""",
-            (status, tanggal_selesai, id_servis)
-        )
+        conn = __import__("connection").get_connection()
+        if conn is None:
+            raise ConnectionError("Koneksi database gagal!")
+        cursor = None
+        try:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute(
+                "SELECT * FROM transaksi_servis WHERE id_servis=%s",
+                (id_servis,),
+            )
+            transaksi = cursor.fetchone()
+            if transaksi is None:
+                raise ValueError("Transaksi servis tidak ditemukan.")
+            cursor.execute(
+                """UPDATE transaksi_servis
+                   SET status_servis=%s, tanggal_selesai=%s
+                   WHERE id_servis=%s""",
+                (status, tanggal_selesai, id_servis),
+            )
+            snapshot_komisi(cursor, transaksi, status)
+            conn.commit()
+            return cursor.lastrowid, cursor.rowcount
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
 
     def tambah_sparepart(self, id_servis, id_sparepart, jumlah):
         if jumlah <= 0:
@@ -70,7 +134,8 @@ class TransaksiServis(BaseModel):
             if cursor.fetchone() is None:
                 raise ValueError("Transaksi servis tidak ditemukan.")
             cursor.execute(
-                """SELECT id_sparepart, nama_sparepart, stok, harga_jual
+                """SELECT id_sparepart, nama_sparepart, stok, harga_beli,
+                          harga_jual
                    FROM sparepart WHERE id_sparepart=%s FOR UPDATE""",
                 (id_sparepart,)
             )
@@ -80,12 +145,17 @@ class TransaksiServis(BaseModel):
             if part["stok"] < jumlah:
                 raise ValueError(f"Stok tidak cukup. Tersedia: {part['stok']}.")
             harga = Decimal(str(part["harga_jual"] or 0))
+            # Snapshot harga beli saat dipakai: mengubah harga beli
+            # sparepart sesudahnya tidak mengubah modal laporan lama.
+            harga_beli = Decimal(str(part.get("harga_beli") or 0))
             subtotal = harga * jumlah
             cursor.execute(
                 """INSERT INTO detail_sparepart
-                   (id_servis, id_sparepart, jumlah, harga_satuan, subtotal)
-                   VALUES (%s,%s,%s,%s,%s)""",
-                (id_servis, id_sparepart, jumlah, harga, subtotal)
+                   (id_servis, id_sparepart, jumlah, harga_satuan,
+                    harga_beli_satuan, subtotal)
+                   VALUES (%s,%s,%s,%s,%s,%s)""",
+                (id_servis, id_sparepart, jumlah, harga, harga_beli,
+                 subtotal)
             )
             cursor.execute(
                 "UPDATE sparepart SET stok=stok-%s WHERE id_sparepart=%s",

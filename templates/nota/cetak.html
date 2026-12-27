@@ -25,7 +25,8 @@
         <dd>{{ transaksi.nama_pelanggan }} · {{ transaksi.no_telepon }}</dd>
         <dt>Perangkat</dt>
         <dd>{{ transaksi.jenis_perangkat }} {{ transaksi.merek }} {{ transaksi.model }}
-            {% if transaksi.nomor_seri %}· seri {{ transaksi.nomor_seri }}{% endif %}</dd>
+            {% if transaksi.nomor_seri %}· seri {{ transaksi.nomor_seri }}{% endif %}
+            {% if transaksi.imei %}<small class="d-block">IMEI {{ transaksi.imei }}</small>{% endif %}</dd>
         <dt>Keluhan</dt><dd>{{ transaksi.keluhan }}</dd>
         {% if transaksi.diagnosa %}
         <dt>Diagnosis</dt><dd>{{ transaksi.diagnosa }}</dd>
@@ -67,15 +68,42 @@
     </div>
     {% endif %}
 
-    <p class="nota-cetak-foot">
-        Simpan nota ini. Cek status servis di halaman <strong>Cek Nota</strong>
-        dengan nomor nota <strong>#{{ transaksi.id_servis }}</strong> dan nomor
-        telepon yang terdaftar. Terima kasih sudah mempercayakan HP/laptop
-        kamu ke FixPoint.
-    </p>
+    {% if transaksi.tanda_tangan %}
+    <div class="nota-ttd">
+        <small>Tanda tangan pelanggan saat unit diterima</small>
+        <img src="{{ transaksi.tanda_tangan }}"
+             alt="Tanda tangan pelanggan" width="220" height="81">
+    </div>
+    {% endif %}
+
+    <div class="nota-qr">
+        {% if qr_cek_nota %}
+        <img src="{{ qr_cek_nota }}" width="112" height="112"
+             alt="QR cek status servis nota #{{ transaksi.id_servis }}">
+        {% endif %}
+        <div>
+            <strong>Pindai untuk cek status servis</strong>
+            <p class="nota-cetak-foot">
+                Nomor nota terisi otomatis. Kamu tetap perlu memasukkan
+                nomor telepon yang terdaftar, jadi status servis tidak
+                terbuka hanya dari QR ini.
+            </p>
+            <p class="nota-qr-url">{{ url_cek_nota }}</p>
+            <p class="nota-cetak-foot">
+                Simpan nota ini. Terima kasih sudah mempercayakan
+                HP/laptop kamu ke FixPoint.
+            </p>
+        </div>
+    </div>
 
     <div class="nota-cetak-actions">
         <button class="btn btn-primary" type="button" onclick="window.print()">Cetak Nota</button>
+        <a class="btn btn-outline-secondary"
+           href="{{ url_for('nota.struk', id=transaksi.id_servis, lebar=58) }}"
+           target="_blank" rel="noopener">Struk 58 mm</a>
+        <a class="btn btn-outline-secondary"
+           href="{{ url_for('nota.struk', id=transaksi.id_servis, lebar=80) }}"
+           target="_blank" rel="noopener">Struk 80 mm</a>
         <a class="btn btn-outline-secondary"
            href="{{ url_for('transaksi.detail', id=transaksi.id_servis) }}">Kembali</a>
     </div>

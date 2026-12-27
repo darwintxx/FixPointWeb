@@ -4,8 +4,13 @@
 
 {% block content %}
 <h2 class="auth-title">Cek Nota Servis</h2>
+{% if nota_terisi_awal and not transaksi %}
+<p class="text-muted">Nomor nota sudah terisi dari QR. Tinggal masukkan
+    nomor telepon yang kamu daftarkan saat menitipkan HP atau laptop.</p>
+{% else %}
 <p class="text-muted">Masukkan nomor nota dan nomor telepon yang kamu
     daftarkan saat menitipkan HP atau laptop.</p>
+{% endif %}
 
 <form method="POST">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -13,13 +18,15 @@
         <label class="form-label" for="kode_nota">Nomor Nota</label>
         <input class="form-control" id="kode_nota" name="kode_nota"
                value="{{ kode_nota }}" placeholder="mis. 3 atau #3"
-               inputmode="numeric" required autofocus>
+               inputmode="numeric" required
+               {% if not nota_terisi_awal %}autofocus{% endif %}>
     </div>
     <div class="mb-3">
         <label class="form-label" for="no_telepon">Nomor Telepon</label>
         <input class="form-control" id="no_telepon" name="no_telepon"
                value="{{ no_telepon }}" placeholder="08xxxxxxxxxx"
-               autocomplete="tel" inputmode="tel" required>
+               autocomplete="tel" inputmode="tel" required
+               {% if nota_terisi_awal %}autofocus{% endif %}>
     </div>
     <button class="btn btn-primary w-100" type="submit">Cek Status Servis</button>
 </form>
@@ -35,6 +42,7 @@
         <dt>Pelanggan</dt><dd>{{ transaksi.nama_pelanggan }}</dd>
         <dt>Perangkat</dt>
         <dd>{{ transaksi.jenis_perangkat }} {{ transaksi.merek }} {{ transaksi.model }}</dd>
+        {% if imei_samar %}<dt>IMEI/seri</dt><dd class="mono">{{ imei_samar }}</dd>{% endif %}
         <dt>Keluhan</dt><dd>{{ transaksi.keluhan }}</dd>
         <dt>Teknisi</dt><dd>{{ transaksi.nama_teknisi }}</dd>
         <dt>Tanggal masuk</dt><dd>{{ transaksi.tanggal_masuk }}</dd>

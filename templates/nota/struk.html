@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Struk {{ lebar }} mm Nota #{{ transaksi.id_servis }} | FixPoint</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/ikon-fixpoint.svg') }}">
+    <style>
+        /* Struk thermal: kertas putih, teks gelap, apa pun tema layar.
+           Lebar halaman cetak mengikuti kertas {{ lebar }} mm. */
+        @page { size: {{ lebar }}mm auto; margin: 0; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 24px 12px; background: #e8ecf1;
+            font-family: ui-monospace, "Courier New", monospace;
+            color: #020617;
+        }
+        .struk {
+            width: {{ lebar }}mm; max-width: 100%; margin: 0 auto;
+            padding: {% if lebar == 58 %}4mm{% else %}5mm{% endif %};
+            background: #fff; color: #020617;
+            font-size: {% if lebar == 58 %}11px{% else %}12.5px{% endif %};
+            line-height: 1.45;
+            box-shadow: 0 8px 28px rgba(15, 23, 42, .16);
+        }
+        .struk h1 {
+            margin: 0; text-align: center;
+            font-size: {% if lebar == 58 %}19px{% else %}22px{% endif %};
+            letter-spacing: -.02em;
+        }
+        .struk .brand-sub { margin: 2px 0 0; text-align: center; font-size: .92em; }
+        .struk .garis { border-top: 1px dashed #020617; margin: 10px 0; }
+        .struk .baris {
+            display: flex; justify-content: space-between; gap: 10px;
+        }
+        .struk .baris span:first-child { min-width: 0; overflow-wrap: anywhere; }
+        .struk .baris strong { text-align: right; white-space: nowrap; }
+        .struk .label { font-weight: 700; }
+        .struk p { margin: 4px 0; overflow-wrap: anywhere; }
+        .struk .total { font-size: 1.08em; font-weight: 700; }
+        .struk .qr { text-align: center; margin-top: 12px; }
+        .struk .qr img {
+            width: {% if lebar == 58 %}32mm{% else %}38mm{% endif %};
+            height: {% if lebar == 58 %}32mm{% else %}38mm{% endif %};
+            background: #fff;
+        }
+        .struk .qr p { margin: 6px 0 0; }
+        .struk .url { font-size: .82em; overflow-wrap: anywhere; }
+        .struk .terima-kasih { text-align: center; margin-top: 12px; }
+        .struk-actions {
+            display: flex; flex-wrap: wrap; gap: 9px; justify-content: center;
+            margin: 18px auto 0; width: {{ lebar }}mm; max-width: 100%;
+            font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+        .struk-actions button, .struk-actions a {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-height: 44px; padding: 10px 16px; border-radius: 10px;
+            font-size: 14px; font-weight: 650; cursor: pointer;
+            text-decoration: none;
+        }
+        .struk-actions button {
+            border: 0; background: #0f172a; color: #fff;
+        }
+        .struk-actions a {
+            border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+        }
+        .struk-actions button:focus-visible,
+        .struk-actions a:focus-visible {
+            outline: 3px solid rgba(3, 105, 161, .45); outline-offset: 2px;
+        }
+        @media print {
+            body { padding: 0; background: #fff; }
+            .struk { width: {{ lebar }}mm; max-width: none; box-shadow: none; }
+            .struk-actions { display: none; }
+        }
+    </style>
+</head>
+<body>
+<main class="struk" aria-label="Struk servis nota #{{ transaksi.id_servis }}">
+    <h1>FixPoint</h1>
+    <p class="brand-sub">Manajemen servis HP dan laptop</p>
+
+    <div class="garis"></div>
+    <div class="baris"><span class="label">NOTA #{{ transaksi.id_servis }}</span>
+        <strong>{{ transaksi.status_servis }}</strong></div>
+    <div class="baris"><span>Tanggal masuk</span>
+        <strong>{{ transaksi.tanggal_masuk }}</strong></div>
+    {% if transaksi.estimasi_selesai %}
+    <div class="baris"><span>Estimasi selesai</span>
+        <strong>{{ transaksi.estimasi_selesai }}</strong></div>
+    {% endif %}
+    <div class="baris"><span>Pelanggan</span>
+        <strong>{{ transaksi.nama_pelanggan }}</strong></div>
+    <div class="baris"><span>Telepon</span>
+        <strong>{{ transaksi.no_telepon }}</strong></div>
+    <p><span class="label">Perangkat:</span>
+        {{ transaksi.jenis_perangkat }} {{ transaksi.merek }} {{ transaksi.model }}
+        {% if transaksi.nomor_seri %}(seri {{ transaksi.nomor_seri }}){% endif %}</p>
+    {% if transaksi.imei %}
+    <p><span class="label">IMEI:</span> {{ transaksi.imei }}</p>
+    {% endif %}
+    <p><span class="label">Keluhan:</span>
+        {{ transaksi.keluhan|truncate(140, true) }}</p>
+    <div class="baris"><span>Teknisi</span>
+        <strong>{{ transaksi.nama_teknisi }}</strong></div>
+
+    <div class="garis"></div>
+    {% for item in sparepart_digunakan %}
+    <div class="baris">
+        <span>{{ item.nama_sparepart }} x {{ item.jumlah }} {{ item.satuan or '' }}</span>
+        <strong>Rp {{ '{:,.0f}'.format(item.subtotal).replace(',', '.') }}</strong>
+    </div>
+    {% endfor %}
+    <div class="baris"><span>Biaya jasa</span>
+        <strong>Rp {{ '{:,.0f}'.format(transaksi.biaya_jasa or 0).replace(',', '.') }}</strong></div>
+    <div class="garis"></div>
+    <div class="baris total"><span>Total biaya</span>
+        <strong>Rp {{ '{:,.0f}'.format(total_biaya).replace(',', '.') }}</strong></div>
+    {% if transaksi.status_servis not in ['Selesai', 'Diambil'] %}
+    <p>Total di atas masih estimasi dan bisa berubah mengikuti hasil
+        pemeriksaan serta sparepart yang dipakai.</p>
+    {% endif %}
+    {% if bayar %}
+    <div class="baris"><span>DP / sudah dibayar</span>
+        <strong>Rp {{ '{:,.0f}'.format(bayar.dibayar).replace(',', '.') }}</strong></div>
+    <div class="baris total"><span>Sisa tagihan</span>
+        <strong>Rp {{ '{:,.0f}'.format(bayar.sisa).replace(',', '.') }}</strong></div>
+    <p>Status pembayaran: {{ bayar.status_bayar }}</p>
+    {% endif %}
+    {% if garansi and garansi.hari %}
+    <p>{{ garansi.label }}</p>
+    {% endif %}
+
+    <div class="qr">
+        {% if qr_cek_nota %}
+        <img src="{{ qr_cek_nota }}" width="144" height="144"
+             alt="QR cek status servis nota #{{ transaksi.id_servis }}">
+        {% endif %}
+        <p><strong>Pindai untuk cek status servis</strong></p>
+        <p>Nomor nota terisi otomatis, lalu masukkan nomor telepon
+            yang terdaftar.</p>
+        <p class="url">{{ url_cek_nota }}</p>
+    </div>
+
+{% if transaksi.tanda_tangan %}
+    <div class="qr">
+        <img src="{{ transaksi.tanda_tangan }}" width="160" height="59"
+             alt="Tanda tangan pelanggan saat unit diterima"
+             style="width:38mm;height:auto">
+        <p>Tanda tangan pelanggan</p>
+    </div>
+    {% endif %}
+    <p class="terima-kasih">Terima kasih sudah servis di FixPoint.
+        Simpan struk ini sampai unit diambil.</p>
+</main>
+
+<div class="struk-actions">
+    <button type="button" onclick="window.print()">Cetak Struk {{ lebar }} mm</button>
+    <a href="{{ url_for('transaksi.detail', id=transaksi.id_servis) }}">Kembali</a>
+</div>
+</body>
+</html>

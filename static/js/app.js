@@ -756,3 +756,279 @@ document.addEventListener("keydown", (event) => {
       .forEach((menu) => menu.removeAttribute("open"));
   }
 });
+
+/* ---------- Fase 1 Batch B: kasir, tanda tangan, pola kunci ---------- */
+
+function formatRupiahJs(nilai) {
+  return "Rp " + Math.round(Number(nilai) || 0)
+    .toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+/* Keranjang kasir: item dari daftar barang, jumlah bisa diubah,
+   total dan kembalian dihitung langsung. Server tetap memvalidasi
+   stok dan uang bayar, jadi angka di sini hanya bantuan tampilan. */
+(function initKasir() {
+  const form = document.getElementById("kasirForm");
+  if (!form) return;
+  const wadah = document.getElementById("kasirKeranjang");
+  const kosong = document.getElementById("kasirKeranjangKosong");
+  const totalEl = document.getElementById("kasirTotal");
+  const bayarEl = document.getElementById("bayar");
+  const kembalianEl = document.getElementById("kasirKembalian");
+  const peringatan = document.getElementById("kasirPeringatan");
+  const checkout = document.getElementById("kasirCheckout");
+  const keranjang = new Map();
+
+  function hitungTotal() {
+    let total = 0;
+    keranjang.forEach((item) => { total += item.harga * item.jumlah; });
+    return total;
+  }
+
+  function render() {
+    wadah.querySelectorAll(".kasir-item").forEach((el) => el.remove());
+    kosong.hidden = keranjang.size > 0;
+    keranjang.forEach((item, id) => {
+      const baris = document.createElement("div");
+      baris.className = "kasir-item";
+      baris.innerHTML =
+        '<div class="kasir-item-copy"><strong></strong><small></small></div>' +
+        '<strong class="kasir-item-subtotal money"></strong>' +
+        '<div class="kasir-item-kontrol">' +
+        '<button type="button" class="kasir-qty-btn" data-aksi="kurang" aria-label="Kurangi jumlah">-</button>' +
+        '<input type="number" class="form-control kasir-qty-input" name="jumlah" min="1" step="1" aria-label="Jumlah item">' +
+        '<button type="button" class="kasir-qty-btn" data-aksi="tambah" aria-label="Tambah jumlah">+</button>' +
+        '<input type="hidden" name="id_sparepart">' +
+        '<button type="button" class="btn btn-sm btn-danger kasir-hapus">Hapus</button>' +
+        "</div>";
+      baris.querySelector(".kasir-item-copy strong").textContent = item.nama;
+      baris.querySelector(".kasir-item-copy small").textContent =
+        formatRupiahJs(item.harga) + " per " + (item.satuan || "item") +
+        " · stok " + item.stok;
+      baris.querySelector(".kasir-item-subtotal").textContent =
+        formatRupiahJs(item.harga * item.jumlah);
+      const input = baris.querySelector(".kasir-qty-input");
+      input.value = item.jumlah;
+      input.max = item.stok;
+      baris.querySelector('input[name="id_sparepart"]').value = id;
+      input.addEventListener("change", () => {
+        let jumlah = parseInt(input.value, 10) || 1;
+        jumlah = Math.max(1, Math.min(jumlah, item.stok));
+        item.jumlah = jumlah;
+        render();
+      });
+      baris.querySelector('[data-aksi="kurang"]').addEventListener("click", () => {
+        if (item.jumlah > 1) item.jumlah -= 1;
+        render();
+      });
+      baris.querySelector('[data-aksi="tambah"]').addEventListener("click", () => {
+        if (item.jumlah < item.stok) item.jumlah += 1;
+        render();
+      });
+      baris.querySelector(".kasir-hapus").addEventListener("click", () => {
+        keranjang.delete(id);
+        render();
+      });
+      wadah.appendChild(baris);
+    });
+
+    const total = hitungTotal();
+    totalEl.textContent = formatRupiahJs(total);
+    // Uang bayar mengikuti total selama kasir belum mengubahnya manual
+    // ke angka yang lebih besar (mis. bayar tunai 100 ribu).
+    if (document.activeElement !== bayarEl &&
+        (Number(bayarEl.value) || 0) < total) {
+      bayarEl.value = total;
+    }
+    const bayar = Number(bayarEl.value) || 0;
+    kembalianEl.textContent = formatRupiahJs(Math.max(0, bayar - total));
+    if (keranjang.size === 0) {
+      peringatan.textContent = "Tambahkan barang dulu untuk mencatat penjualan.";
+      checkout.disabled = true;
+    } else if (bayar < total) {
+      peringatan.textContent = "Uang bayar masih kurang " +
+        formatRupiahJs(total - bayar) + " dari total belanja.";
+      checkout.disabled = true;
+    } else {
+      peringatan.textContent = "";
+      checkout.disabled = false;
+    }
+  }
+
+  document.querySelectorAll(".kasir-tambah").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.id;
+      const ada = keranjang.get(id);
+      if (ada) {
+        if (ada.jumlah < ada.stok) ada.jumlah += 1;
+      } else {
+        keranjang.set(id, {
+          nama: btn.dataset.nama,
+          harga: Number(btn.dataset.harga) || 0,
+          stok: Number(btn.dataset.stok) || 0,
+          satuan: btn.dataset.satuan || "",
+          jumlah: 1,
+        });
+      }
+      render();
+    });
+  });
+  bayarEl.addEventListener("input", render);
+
+  const cari = document.getElementById("kasirCari");
+  if (cari) {
+    cari.addEventListener("input", () => {
+      const kata = cari.value.trim().toLowerCase();
+      let tampil = 0;
+      document.querySelectorAll(".kasir-barang").forEach((el) => {
+        const cocok = !kata || el.dataset.cari.includes(kata);
+        el.hidden = !cocok;
+        if (cocok) tampil += 1;
+      });
+      const kosongCari = document.getElementById("kasirBarangKosong");
+      if (kosongCari) kosongCari.hidden = tampil > 0;
+    });
+  }
+  render();
+})();
+
+/* Canvas tanda tangan pelanggan: gambar dengan jari/mouse, hasil PNG
+   masuk input tersembunyi. Canvas putih supaya terbaca di tema gelap
+   dan saat dicetak. */
+(function initTandaTangan() {
+  const canvas = document.getElementById("canvasTandaTangan");
+  if (!canvas) return;
+  const input = document.getElementById("tanda_tangan");
+  const status = document.getElementById("statusTandaTangan");
+  const ctx = canvas.getContext("2d");
+  let menggambar = false;
+  let adaGoresan = false;
+  let terakhir = null;
+
+  function bersihkan() {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    adaGoresan = false;
+    input.value = "";
+    status.textContent = "Belum ada tanda tangan.";
+  }
+  function posisi(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * canvas.width / rect.width,
+      y: (e.clientY - rect.top) * canvas.height / rect.height,
+    };
+  }
+  function simpan() {
+    if (!adaGoresan) return;
+    input.value = canvas.toDataURL("image/png");
+    status.textContent = "Tanda tangan tercatat. Hapus untuk menggambar ulang.";
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    menggambar = true;
+    terakhir = posisi(e);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(terakhir.x, terakhir.y);
+    ctx.lineTo(terakhir.x + 0.1, terakhir.y + 0.1);
+    ctx.stroke();
+    adaGoresan = true;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!menggambar) return;
+    e.preventDefault();
+    const titik = posisi(e);
+    ctx.beginPath();
+    ctx.moveTo(terakhir.x, terakhir.y);
+    ctx.lineTo(titik.x, titik.y);
+    ctx.stroke();
+    terakhir = titik;
+  });
+  ["pointerup", "pointercancel"].forEach((nama) => {
+    canvas.addEventListener(nama, () => {
+      if (!menggambar) return;
+      menggambar = false;
+      simpan();
+    });
+  });
+  document.getElementById("hapusTandaTangan")
+    ?.addEventListener("click", bersihkan);
+  bersihkan();
+})();
+
+/* Pola kunci 3x3: klik titik berurutan, nomor urut tampil di titik.
+   Nilai tersembunyi "0,1,2,5" divalidasi ulang di server. */
+(function initPolaKunci() {
+  const grid = document.getElementById("polaGrid");
+  if (!grid) return;
+  const input = document.getElementById("pola_kunci");
+  const status = document.getElementById("statusPolaKunci");
+  const urutan = [];
+
+  function render() {
+    grid.querySelectorAll(".pola-titik").forEach((btn) => {
+      const idx = urutan.indexOf(Number(btn.dataset.titik));
+      btn.classList.toggle("aktif", idx >= 0);
+      btn.setAttribute("aria-pressed", idx >= 0 ? "true" : "false");
+      btn.querySelector("small")?.remove();
+      if (idx >= 0) {
+        const nomor = document.createElement("small");
+        nomor.textContent = idx + 1;
+        btn.appendChild(nomor);
+      }
+    });
+    input.value = urutan.join(",");
+    status.textContent = urutan.length === 0
+      ? "Belum ada pola dicatat."
+      : urutan.length < 4
+        ? "Pola baru " + urutan.length + " titik, minimal 4 titik."
+        : "Pola " + urutan.length + " titik tercatat.";
+  }
+  grid.querySelectorAll(".pola-titik").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const titik = Number(btn.dataset.titik);
+      if (!urutan.includes(titik)) urutan.push(titik);
+      render();
+    });
+  });
+  document.getElementById("hapusPolaKunci")?.addEventListener("click", () => {
+    urutan.length = 0;
+    render();
+  });
+  render();
+})();
+
+/* Detail transaksi: salin link persetujuan dan tampilkan pola kunci
+   hanya setelah tombol ditekan, supaya tidak selalu terbuka di layar. */
+(function initDetailBatchB() {
+  const salin = document.getElementById("salinLinkPersetujuan");
+  if (salin) {
+    salin.addEventListener("click", async () => {
+      const input = document.getElementById("linkPersetujuan");
+      const status = document.getElementById("statusSalinLink");
+      try {
+        await navigator.clipboard.writeText(input.value);
+        status.textContent = "Tautan tersalin.";
+      } catch (e) {
+        input.select();
+        status.textContent = "Salin manual tautan yang terpilih ini.";
+      }
+    });
+  }
+  const tampil = document.getElementById("tampilPolaKunci");
+  if (tampil) {
+    tampil.addEventListener("click", () => {
+      const detail = document.getElementById("polaKunciDetail");
+      const buka = detail.hidden;
+      detail.hidden = !buka;
+      tampil.setAttribute("aria-expanded", buka ? "true" : "false");
+      tampil.textContent = buka
+        ? "Sembunyikan Pola Kunci" : "Tampilkan Pola Kunci";
+    });
+  }
+})();

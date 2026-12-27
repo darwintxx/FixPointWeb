@@ -11,7 +11,12 @@ from models.base_model import pola_pencarian
 from models.fitur import (METODE_BAYAR, catat_riwayat_status,
                           catat_riwayat_stok, daftar_pembayaran,
                           info_garansi, ringkasan_bayar, tautan_wa,
-                          total_dibayar, total_tagihan)
+                          tautan_wa_persetujuan, total_dibayar,
+                          total_tagihan, validasi_pola_kunci,
+                          validasi_tanda_tangan)
+from routes.persetujuan import persetujuan_terbaru
+from models.kode_qr import qr_cek_nota, url_cek_nota
+from models.transaksi import snapshot_komisi
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -99,7 +104,7 @@ def index():
         baris["status_bayar"] = ringkas["status_bayar"]
         baris["wa_link"] = tautan_wa(
             baris, ringkas["total"], ringkas["sisa"],
-            url_cek_nota=request.url_root.rstrip("/") + url_for("nota.cek"))
+            url_cek_nota=url_cek_nota(baris["id_servis"]))
 
     return render_template(
         "transaksi/index.html",
@@ -131,6 +136,10 @@ def tambah():
         garansi_hari = request.form.get("garansi_hari", "30").strip() or "30"
         uang_muka = request.form.get("uang_muka", "").strip() or "0"
         metode_dp = request.form.get("metode_uang_muka", "Tunai").strip()
+        # Penerimaan unit (opsional): IMEI, tanda tangan, pola kunci.
+        imei = request.form.get("imei", "").strip()
+        tanda_tangan_mentah = request.form.get("tanda_tangan", "")
+        pola_mentah = request.form.get("pola_kunci", "")
 
         if not id_perangkat or not id_teknisi:
             flash("Pilih perangkat dan teknisi terlebih dahulu!", "danger")
@@ -153,6 +162,11 @@ def tambah():
                 if metode_dp not in METODE_BAYAR:
                     metode_dp = "Tunai"
 
+                if len(imei) > 32:
+                    raise ValueError("IMEI maksimal 32 karakter")
+                tanda_tangan = validasi_tanda_tangan(tanda_tangan_mentah)
+                pola_kunci = validasi_pola_kunci(pola_mentah)
+
                 masuk = date.fromisoformat(tanggal_masuk)
                 if estimasi_selesai:
                     estimasi = date.fromisoformat(estimasi_selesai)
@@ -170,9 +184,11 @@ def tambah():
                         estimasi_selesai,
                         biaya_jasa,
                         status_servis,
-                        garansi_hari
+                        garansi_hari,
+                        tanda_tangan,
+                        pola_kunci
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """, (
                     id_perangkat,
                     id_teknisi,
@@ -182,8 +198,17 @@ def tambah():
                     estimasi_selesai,
                     biaya_jasa,
                     "Menunggu",
-                    garansi_hari
+                    garansi_hari,
+                    tanda_tangan,
+                    pola_kunci
                 ))
+                if imei:
+                    # IMEI dicatat di perangkat supaya ikut servis
+                    # berikutnya; hanya ditimpa bila diisi di form ini.
+                    cursor.execute(
+                        "UPDATE perangkat SET imei = %s "
+                        "WHERE id_perangkat = %s",
+                        (imei, id_perangkat))
                 id_baru = cursor.lastrowid
                 catat_riwayat_status(
                     cursor, id_baru, None, "Menunggu",
@@ -204,8 +229,13 @@ def tambah():
                 flash("Transaksi servis berhasil ditambahkan!", "success")
                 return redirect(url_for("transaksi.index"))
 
-            except (ValueError, TypeError, InvalidOperation):
-                flash("Periksa kembali biaya dan tanggal yang dimasukkan!", "danger")
+            except (ValueError, TypeError, InvalidOperation) as pesan:
+                teks = str(pesan)
+                if any(k in teks for k in
+                       ("Tanda tangan", "Pola kunci", "IMEI")):
+                    flash(teks, "danger")
+                else:
+                    flash("Periksa kembali biaya dan tanggal yang dimasukkan!", "danger")
 
             except Exception as e:
                 conn.rollback()
@@ -313,6 +343,10 @@ def update_status(id):
         WHERE id_servis = %s
     """, (status, tanggal_selesai, id))
 
+    # Komisi dikunci saat pertama kali Selesai/Diambil; mengubah persen
+    # teknisi sesudahnya tidak mengubah riwayat (lihat laporan).
+    snapshot_komisi(cursor, transaksi, status)
+
     if status != transaksi["status_servis"]:
         catat_riwayat_status(
             cursor, id, transaksi["status_servis"], status,
@@ -380,7 +414,7 @@ def tambah_sparepart(id):
 
         # Kunci baris sparepart agar stok tidak dipakai bersamaan melebihi jumlahnya.
         cursor.execute("""
-            SELECT id_sparepart, nama_sparepart, stok, harga_jual
+            SELECT id_sparepart, nama_sparepart, stok, harga_beli, harga_jual
             FROM sparepart
             WHERE id_sparepart = %s
             FOR UPDATE
@@ -402,13 +436,17 @@ def tambah_sparepart(id):
             return redirect(url_for("transaksi.detail", id=id))
 
         harga_satuan = Decimal(str(sparepart["harga_jual"] or 0))
+        # Snapshot harga beli saat dipakai, untuk modal di laporan.
+        harga_beli_satuan = Decimal(str(sparepart.get("harga_beli") or 0))
         subtotal = harga_satuan * jumlah
 
         cursor.execute("""
             INSERT INTO detail_sparepart
-                (id_servis, id_sparepart, jumlah, harga_satuan, subtotal)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (id, id_sparepart, jumlah, harga_satuan, subtotal))
+                (id_servis, id_sparepart, jumlah, harga_satuan,
+                 harga_beli_satuan, subtotal)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (id, id_sparepart, jumlah, harga_satuan, harga_beli_satuan,
+              subtotal))
 
         cursor.execute("""
             UPDATE sparepart
@@ -455,6 +493,7 @@ def detail(id):
                 p.merek,
                 p.model,
                 p.nomor_seri,
+                p.imei,
                 pl.nama AS nama_pelanggan,
                 pl.no_telepon,
                 t.nama_teknisi
@@ -522,6 +561,18 @@ def detail(id):
         """, (id,))
         foto = cursor.fetchall()
 
+        persetujuan = persetujuan_terbaru(cursor, id)
+        link_persetujuan = session.get(f"link_persetujuan_{id}")
+        wa_persetujuan = None
+        if link_persetujuan and persetujuan and \
+                persetujuan["status"] == "menunggu":
+            wa_persetujuan = tautan_wa_persetujuan(
+                transaksi, link_persetujuan,
+                persetujuan["estimasi_total"])
+        else:
+            link_persetujuan = None
+
+        url_qr, qr_data_uri = qr_cek_nota(id)
         return render_template(
             "transaksi/detail.html",
             transaksi=transaksi,
@@ -537,7 +588,12 @@ def detail(id):
             foto=foto,
             wa_link=tautan_wa(
                 transaksi, total_biaya, bayar["sisa"],
-                url_cek_nota=request.url_root.rstrip("/") + url_for("nota.cek"))
+                url_cek_nota=url_qr),
+            url_cek_nota=url_qr,
+            qr_cek_nota=qr_data_uri,
+            persetujuan=persetujuan,
+            link_persetujuan=link_persetujuan,
+            wa_persetujuan=wa_persetujuan
         )
 
     except Exception as error:
@@ -753,6 +809,7 @@ def edit(id):
                     raise ValueError("Biaya jasa tidak boleh negatif!")
                 if garansi_hari < 0 or garansi_hari > 3650:
                     raise ValueError("Garansi tidak masuk akal!")
+
                 masuk = date.fromisoformat(tanggal_masuk)
                 if estimasi_selesai and date.fromisoformat(estimasi_selesai) < masuk:
                     raise ValueError(

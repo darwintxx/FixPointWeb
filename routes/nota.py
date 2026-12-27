@@ -1,10 +1,13 @@
 import re
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import (Blueprint, abort, flash, redirect, render_template,
+                   request, url_for)
 
 from connection import get_connection
-from models.fitur import info_garansi, ringkasan_bayar, total_dibayar
+from models.fitur import (info_garansi, ringkasan_bayar, samarkan,
+                          total_dibayar)
+from models.kode_qr import qr_cek_nota
 
 nota_bp = Blueprint("nota", __name__)
 
@@ -21,7 +24,7 @@ def _ambil_nota(id_servis):
     try:
         cursor = conn.cursor(dictionary=True)
         cursor.execute("""
-            SELECT ts.*, p.jenis_perangkat, p.merek, p.model, p.nomor_seri,
+            SELECT ts.*, p.jenis_perangkat, p.merek, p.model, p.nomor_seri, p.imei,
                    pl.nama AS nama_pelanggan, pl.no_telepon,
                    t.nama_teknisi
             FROM transaksi_servis ts
@@ -70,7 +73,13 @@ def cek():
     sparepart = []
     total_sparepart = total_biaya = Decimal("0.00")
     bayar = garansi = None
-    kode_nota = ""
+    # QR di nota/struk mengarah ke sini dengan ?nota=<id>: nomor nota
+    # terisi otomatis, tetapi data tetap tertutup sampai nomor telepon
+    # yang terdaftar cocok.
+    kode_nota = _hanya_angka(
+        request.args.get("nota", "") or request.args.get("kode_nota", "")
+    )[:20]
+    nota_terisi_awal = bool(kode_nota)
     no_telepon = ""
 
     if request.method == "POST":
@@ -109,30 +118,59 @@ def cek():
         bayar=bayar,
         garansi=garansi,
         kode_nota=kode_nota,
+        imei_samar=samarkan(
+            transaksi.get("imei") or transaksi.get("nomor_seri"))
+        if transaksi else "",
+        nota_terisi_awal=nota_terisi_awal,
         no_telepon=no_telepon,
     )
 
 
-@nota_bp.route("/transaksi/detail/<int:id>/nota")
-def cetak(id):
-    """Nota siap cetak untuk admin yang sudah login."""
+def _konteks_cetak(id):
+    """Data bersama nota cetak dan struk thermal, termasuk QR cek status.
+
+    Mengembalikan (konteks, None) atau (None, respons_error).
+    """
     try:
         (transaksi, sparepart, total_sparepart, total_biaya,
          bayar, garansi) = _ambil_nota(id)
     except Exception as error:
         print(f"Gagal membuka nota: {error}")
-        return "Nota tidak bisa dibuka. Periksa koneksi database.", 500
+        return None, ("Nota tidak bisa dibuka. Periksa koneksi database.",
+                      500)
 
     if transaksi is None:
         flash("Transaksi servis tidak ditemukan!", "warning")
-        return redirect(url_for("transaksi.index"))
+        return None, redirect(url_for("transaksi.index"))
 
-    return render_template(
-        "nota/cetak.html",
-        transaksi=transaksi,
-        sparepart_digunakan=sparepart,
-        total_sparepart=total_sparepart,
-        total_biaya=total_biaya,
-        bayar=bayar,
-        garansi=garansi,
-    )
+    url_qr, qr_data_uri = qr_cek_nota(transaksi["id_servis"])
+    return {
+        "transaksi": transaksi,
+        "sparepart_digunakan": sparepart,
+        "total_sparepart": total_sparepart,
+        "total_biaya": total_biaya,
+        "bayar": bayar,
+        "garansi": garansi,
+        "url_cek_nota": url_qr,
+        "qr_cek_nota": qr_data_uri,
+    }, None
+
+
+@nota_bp.route("/transaksi/detail/<int:id>/nota")
+def cetak(id):
+    """Nota siap cetak untuk admin yang sudah login."""
+    konteks, error = _konteks_cetak(id)
+    if error is not None:
+        return error
+    return render_template("nota/cetak.html", **konteks)
+
+
+@nota_bp.route("/transaksi/detail/<int:id>/struk/<int:lebar>")
+def struk(id, lebar):
+    """Struk thermal 58 mm atau 80 mm, siap cetak dari browser."""
+    if lebar not in (58, 80):
+        abort(404)
+    konteks, error = _konteks_cetak(id)
+    if error is not None:
+        return error
+    return render_template("nota/struk.html", lebar=lebar, **konteks)

@@ -2074,3 +2074,181 @@ input[type="file"].form-control { padding: 7px 10px; }
     }
     body.notif-open { overflow: hidden; }
 }
+
+/* ============================================================
+   Fase 1 Batch A: QR cek status, laba dan komisi di laporan.
+   Token tetap B2B Service. QR selalu gelap di atas putih supaya
+   tetap terbaca kamera di tema terang maupun gelap dan saat dicetak.
+   ============================================================ */
+.form-text {
+    display: block; margin-top: 6px;
+    color: var(--muted); font-size: 12.5px; line-height: 1.45;
+}
+.qr-cek { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.qr-cek .subhead { margin: 0; }
+.qr-cek img {
+    display: block; width: 148px; height: 148px; padding: 8px;
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+}
+.qr-cek p { margin: 0; }
+.qr-cek-url {
+    max-width: 100%; overflow-wrap: anywhere;
+    color: var(--accent); font-size: 12px; font-weight: 600;
+}
+.qr-cek-url:hover { color: var(--accent-hover); }
+.nota-qr {
+    display: flex; gap: 18px; align-items: center;
+    margin-top: 22px; padding-top: 18px;
+    border-top: 1px solid #e2e8f0; color: #020617;
+}
+.nota-qr img {
+    flex: none; width: 112px; height: 112px; padding: 6px;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+}
+.nota-qr .nota-cetak-foot { margin-top: 6px; }
+.nota-qr-url {
+    margin: 8px 0 0; overflow-wrap: anywhere;
+    color: #0369a1; font-size: 12px; font-weight: 650;
+}
+.laporan-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px; margin-bottom: 18px; align-items: start;
+}
+.laporan-grid > .panel-card { min-width: 0; }
+.laporan-catatan { margin: 14px 0 0; line-height: 1.55; }
+.laporan-table { min-width: 1020px; font-size: 12.5px; }
+.laporan-table thead th, .laporan-table tbody td { padding-inline: 8px; }
+.komisi-table { min-width: 520px; }
+@media (max-width: 1100px) {
+    .laporan-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (max-width: 860px) {
+    .qr-cek img { width: 160px; height: 160px; }
+    .qr-cek-url { display: inline-flex; align-items: center; min-height: 44px; }
+    .nota-qr { flex-direction: column; align-items: flex-start; }
+    .laporan-grid { gap: 14px; }
+}
+@media print {
+    .qr-cek-url { color: #020617; }
+}
+
+/* ---------- Fase 1 Batch B: kasir, persetujuan, penerimaan unit ----------
+   Token sama dengan DESIGN.md: navy tombol utama, biru CTA untuk fokus
+   dan aksen, kartu border tanpa shadow (shadow hanya elemen melayang).
+   Semua kontrol interaktif baru minimal 44px di mobile. */
+
+.kasir-grid {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+    gap: 16px; align-items: start;
+}
+.kasir-keranjang-card { position: sticky; top: 16px; }
+.kasir-barang-list { list-style: none; margin: 0; padding: 0; }
+.kasir-barang {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--line-soft);
+}
+.kasir-barang:last-child { border-bottom: 0; }
+.kasir-barang-copy { flex: 1; min-width: 0; }
+.kasir-barang-copy strong { display: block; overflow-wrap: anywhere; }
+.kasir-barang-copy small { color: var(--muted); }
+.kasir-barang-harga { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kasir-tambah { min-height: 44px; min-width: 92px; }
+.kasir-item {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft);
+}
+.kasir-item-copy strong { display: block; overflow-wrap: anywhere; }
+.kasir-item-copy small { color: var(--muted); }
+.kasir-item-subtotal { text-align: right; font-variant-numeric: tabular-nums; }
+.kasir-item-kontrol {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 8px;
+}
+.kasir-qty-btn {
+    width: 44px; height: 44px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel);
+    color: var(--ink); font-size: 18px; font-weight: 650; cursor: pointer;
+}
+.kasir-qty-btn:hover { background: var(--panel-2); }
+.kasir-qty-input { width: 76px; min-height: 44px; text-align: center; }
+.kasir-hapus { min-height: 44px; margin-left: auto; }
+.kasir-total-row { margin: 12px 0; }
+#kasirCheckout { min-height: 48px; }
+
+.persetujuan-form .form-check-input { width: 22px; height: 22px; }
+.persetujuan-form .form-check-label { padding-top: 2px; }
+.persetujuan-aksi { display: grid; gap: 10px; }
+.persetujuan-aksi .btn { min-height: 48px; }
+.persetujuan-link-box { margin: 14px 0; }
+.persetujuan-link-row { display: flex; gap: 8px; }
+.persetujuan-link-row .form-control { min-height: 44px; min-width: 0; }
+.persetujuan-link-row .btn { min-height: 44px; white-space: nowrap; }
+.persetujuan-aksi-admin {
+    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;
+}
+.persetujuan-aksi-admin .btn { min-height: 44px; }
+
+.penerimaan-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+}
+.penerimaan-box { min-width: 0; }
+.canvas-ttd {
+    display: block; width: 100%; height: 180px;
+    border: 1px dashed var(--line); border-radius: 12px;
+    background: #ffffff; cursor: crosshair;
+    /* Sentuhan di canvas menggambar; scroll halaman tetap jalan
+       dari area di luar canvas. */
+    touch-action: none;
+}
+[data-theme="dark"] .canvas-ttd { border-color: var(--line); }
+.penerimaan-aksi {
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap; margin-top: 10px;
+}
+.penerimaan-aksi .btn { min-height: 44px; }
+.pola-grid {
+    display: grid; grid-template-columns: repeat(3, 56px); gap: 10px;
+    padding: 12px; border: 1px solid var(--line-soft);
+    border-radius: 12px; width: fit-content; max-width: 100%;
+}
+.pola-titik {
+    position: relative; width: 56px; height: 56px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--panel);
+    color: var(--ink); cursor: pointer;
+    display: grid; place-items: center;
+}
+.pola-titik span {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--muted); display: block;
+}
+.pola-titik small {
+    position: absolute; top: 2px; right: 6px;
+    font-size: 11px; font-weight: 700; color: var(--primary);
+}
+.pola-titik.aktif { border-color: var(--primary); background: var(--primary-soft); }
+.pola-titik.aktif span { background: var(--primary); }
+.pola-grid-readonly .pola-titik { cursor: default; }
+.ttd-img {
+    display: block; max-width: 100%; height: auto;
+    background: #ffffff; border: 1px solid var(--line-soft);
+    border-radius: 12px; padding: 6px;
+}
+.nota-ttd { margin: 18px 0; }
+.nota-ttd small { display: block; color: #475569; margin-bottom: 6px; }
+.nota-ttd img {
+    display: block; max-width: 100%; height: auto;
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;
+}
+
+@media (max-width: 1024px) {
+    .kasir-grid { grid-template-columns: 1fr; }
+    .kasir-keranjang-card { position: static; }
+}
+@media (max-width: 860px) {
+    .penerimaan-grid { grid-template-columns: 1fr; }
+    .kasir-barang { flex-wrap: wrap; }
+    .kasir-barang-harga { order: 3; }
+    .kasir-tambah { order: 4; margin-left: auto; }
+    .persetujuan-link-row { flex-direction: column; }
+    .pola-grid { grid-template-columns: repeat(3, 64px); }
+    .pola-titik { width: 64px; height: 64px; }
+}

@@ -13,13 +13,14 @@
     {% if teknisi %}
     <div class="table-responsive">
         <table class="table table-hover align-middle">
-            <thead><tr><th>Teknisi</th><th>No. Telepon</th><th>Keahlian</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+            <thead><tr><th>Teknisi</th><th>No. Telepon</th><th>Keahlian</th><th class="text-end">Komisi</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
             <tbody>
                 {% for t in teknisi %}
                 <tr>
                     <td>{{ ui.who(t.nama_teknisi, 'ID #' ~ t.id_teknisi) }}</td>
                     <td class="mono text-nowrap">{{ t.no_telepon or '-' }}</td>
                     <td><span class="tag">{{ t.keahlian }}</span></td>
+                    <td class="money text-end">{{ ('%g'|format((t.persen_komisi or 0)|float)).replace('.', ',') }}%</td>
                     <td>{{ ui.pill(t.status) }}</td>
                     <td class="text-end">{{ ui.actions(url_for('teknisi.edit', id=t.id_teknisi),
                         url_for('teknisi.hapus', id=t.id_teknisi), 'teknisi ' ~ t.nama_teknisi) }}</td>

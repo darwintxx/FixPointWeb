@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nota Penjualan #{{ penjualan.id_penjualan }} | FixPoint</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/ikon-fixpoint.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="nota-cetak-body">
+<main class="nota-cetak">
+    <header class="nota-cetak-head">
+        <div>
+            <strong class="nota-cetak-brand">FixPoint</strong>
+            <small>Manajemen servis HP dan laptop</small>
+        </div>
+        <div class="text-end">
+            <strong>JUAL #{{ penjualan.id_penjualan }}</strong>
+            <small>{{ penjualan.waktu or '' }}</small>
+        </div>
+    </header>
+
+    <dl class="kv">
+        <dt>Pembeli</dt><dd>{{ penjualan.nama_pembeli or 'Pembeli umum' }}</dd>
+        <dt>Metode bayar</dt><dd>{{ penjualan.metode }}</dd>
+        {% if penjualan.dibuat_oleh %}
+        <dt>Kasir</dt><dd>{{ penjualan.dibuat_oleh }}</dd>
+        {% endif %}
+    </dl>
+
+    <hr>
+    {% for item in item %}
+    <div class="cost-row">
+        <span>{{ item.nama_sparepart }} × {{ item.jumlah }} {{ item.satuan or '' }}
+            <small class="text-muted">@ Rp {{ '{:,.0f}'.format(item.harga_jual_satuan or 0).replace(',', '.') }}</small></span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(item.subtotal or 0).replace(',', '.') }}</strong>
+    </div>
+    {% endfor %}
+    <div class="cost-total">
+        <span>Total belanja</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(penjualan.total or 0).replace(',', '.') }}</strong>
+    </div>
+    <div class="cost-row">
+        <span>Bayar ({{ penjualan.metode }})</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(penjualan.bayar or 0).replace(',', '.') }}</strong>
+    </div>
+    <div class="cost-row">
+        <span>Kembalian</span>
+        <strong class="money">Rp {{ '{:,.0f}'.format(penjualan.kembalian or 0).replace(',', '.') }}</strong>
+    </div>
+
+    <p class="nota-cetak-foot">
+        Terima kasih sudah belanja di FixPoint. Simpan nota ini sebagai
+        bukti pembelian.
+    </p>
+
+    <div class="nota-cetak-actions">
+        <button class="btn btn-primary" type="button" onclick="window.print()">Cetak Nota</button>
+        <a class="btn btn-outline-secondary"
+           href="{{ url_for('kasir.struk', id=penjualan.id_penjualan, lebar=58) }}"
+           target="_blank" rel="noopener">Struk 58 mm</a>
+        <a class="btn btn-outline-secondary"
+           href="{{ url_for('kasir.struk', id=penjualan.id_penjualan, lebar=80) }}"
+           target="_blank" rel="noopener">Struk 80 mm</a>
+        <a class="btn btn-outline-secondary"
+           href="{{ url_for('kasir.index') }}">Kembali ke Kasir</a>
+    </div>
+</main>
+</body>
+</html>

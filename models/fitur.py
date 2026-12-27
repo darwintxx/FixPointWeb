@@ -31,6 +31,8 @@ HAK_AKSES = {
     "pengguna": ("admin",),
     "backup": ("admin",),
     "nota_cetak": ("admin", "kasir"),
+    # Kasir penjualan langsung: admin dan kasir, teknisi tidak.
+    "kasir": ("admin", "kasir"),
 }
 
 
@@ -217,4 +219,106 @@ def tautan_wa(transaksi, total_biaya=None, sisa=None, url_cek_nota=None):
         baris.append(
             f"Cek status kapan saja di halaman Cek Nota dengan nomor nota "
             f"#{nota} dan nomor telepon terdaftar. Terima kasih!")
+    return f"https://wa.me/{nomor}?text=" + quote("\n".join(baris))
+
+
+# --- Fase 1 Batch B: IMEI, tanda tangan, pola kunci, persetujuan ----------
+
+def samarkan(nilai, tampil=4):
+    """Samarkan nomor sensitif untuk halaman publik: hanya 4 digit
+    terakhir yang terlihat, mis. IMEI 35xxxxxxxxxx1234."""
+    teks = re.sub(r"\s+", "", str(nilai or ""))
+    if not teks:
+        return ""
+    if len(teks) <= tampil:
+        return "•" * len(teks)
+    return "•" * min(len(teks) - tampil, 10) + teks[-tampil:]
+
+
+MAKS_TANDA_TANGAN = 200 * 1024  # byte PNG hasil decode
+
+
+def validasi_tanda_tangan(data_uri):
+    """Validasi tanda tangan canvas: harus PNG data URI asli.
+
+    Mengembalikan data URI bersih, atau None bila kosong. Melempar
+    ValueError bila format/ukuran tidak masuk akal, supaya gambar
+    sembarang (atau script) tidak bisa menyusup lewat field ini.
+    """
+    import base64
+    import binascii
+    import struct
+
+    teks = (data_uri or "").strip()
+    if not teks:
+        return None
+    awalan = "data:image/png;base64,"
+    if not teks.startswith(awalan):
+        raise ValueError("Tanda tangan harus berupa gambar PNG dari canvas.")
+    muatan = teks[len(awalan):]
+    if len(muatan) > (MAKS_TANDA_TANGAN // 3 + 2) * 4:
+        raise ValueError("Tanda tangan terlalu besar. Hapus lalu gambar ulang.")
+    try:
+        mentah = base64.b64decode(muatan, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("Data tanda tangan tidak valid.")
+    if len(mentah) > MAKS_TANDA_TANGAN:
+        raise ValueError("Tanda tangan terlalu besar. Hapus lalu gambar ulang.")
+    if len(mentah) < 33 or not mentah.startswith(b"\x89PNG\r\n\x1a\n") \
+            or mentah[12:16] != b"IHDR":
+        raise ValueError("Tanda tangan harus berupa gambar PNG dari canvas.")
+    lebar, tinggi = struct.unpack(">II", mentah[16:24])
+    if not (10 <= lebar <= 2000 and 10 <= tinggi <= 2000):
+        raise ValueError("Ukuran gambar tanda tangan tidak masuk akal.")
+    return awalan + muatan
+
+
+def validasi_pola_kunci(nilai):
+    """Pola kunci grid 3x3 sebagai urutan titik 0-8, mis. "0,1,2,5".
+
+    Kosong berarti tidak dicatat. Minimal 4 titik seperti pola kunci
+    Android, tiap titik hanya boleh sekali. Disimpan terbaca karena
+    teknisi perlu melihat urutannya untuk membuka unit; perlindungannya
+    ada di akses: hanya detail transaksi pengguna login yang
+    menampilkannya, tidak pernah halaman publik atau nota.
+    """
+    teks = (nilai or "").strip()
+    if not teks:
+        return None
+    bagian = [b.strip() for b in re.split(r"[,\-\s]+", teks) if b.strip()]
+    try:
+        titik = [int(b) for b in bagian]
+    except ValueError:
+        raise ValueError("Pola kunci tidak valid.")
+    if len(titik) < 4 or len(titik) > 9:
+        raise ValueError("Pola kunci minimal 4 titik.")
+    if any(t < 0 or t > 8 for t in titik) or len(set(titik)) != len(titik):
+        raise ValueError("Pola kunci tidak valid.")
+    return ",".join(str(t) for t in titik)
+
+
+def hash_token_persetujuan(token):
+    """Hash SHA-256 token link persetujuan; token mentah tidak disimpan."""
+    import hashlib
+    return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+
+
+def tautan_wa_persetujuan(transaksi, url_persetujuan, total_estimasi):
+    """Pesan WhatsApp berisi link persetujuan estimasi untuk pelanggan."""
+    nomor = normalisasi_wa(transaksi.get("no_telepon"))
+    if not nomor:
+        return None
+    nama = transaksi.get("nama_pelanggan") or "Kak"
+    perangkat = " ".join(
+        str(transaksi.get(k) or "") for k in ("merek", "model")).strip()
+    nota = transaksi.get("id_servis")
+    baris = [
+        f"Halo {nama}, dari FixPoint (manajemen servis HP dan laptop).",
+        f"Estimasi biaya servis nota #{nota} ({perangkat}): "
+        f"{rupiah(total_estimasi)}.",
+        "Rinciannya bisa kamu lihat dan setujui di tautan ini: "
+        f"{url_persetujuan}",
+        "Pengerjaan kami lanjutkan setelah kamu menyetujui estimasi "
+        "tersebut. Terima kasih!",
+    ]
     return f"https://wa.me/{nomor}?text=" + quote("\n".join(baris))

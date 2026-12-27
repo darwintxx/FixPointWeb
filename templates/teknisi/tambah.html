@@ -51,6 +51,20 @@
                 <option value="Tidak Aktif">Tidak Aktif</option>
             </select>
         </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="persen_komisi">Komisi dari biaya jasa (%)</label>
+            <input type="number"
+                   name="persen_komisi" id="persen_komisi"
+                   class="form-control"
+                   min="0" max="100" step="0.01" inputmode="decimal"
+                   value="0" required
+                   aria-describedby="persen_komisi_bantuan">
+            <small class="form-text" id="persen_komisi_bantuan">
+                Diisi 0 sampai 100. Komisi dihitung saat servis pertama
+                kali Selesai atau Diambil, lalu dikunci sebagai riwayat.
+            </small>
+        </div>
         <div class="form-actions">
 
         <button type="submit" class="btn btn-primary">

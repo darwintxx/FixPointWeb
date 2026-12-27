@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 import mysql.connector
 
@@ -17,10 +19,22 @@ def _ambil_form():
         request.form.get("no_telepon", "").strip(),
         request.form.get("keahlian", "").strip(),
         request.form.get("status", "").strip(),
+        request.form.get("persen_komisi", "0").strip() or "0",
     )
 
 
-def _valid(nama, telepon, keahlian, status):
+def _persen_komisi(teks):
+    """Persen komisi 0 sampai 100; koma desimal diterima (mis. 12,5)."""
+    try:
+        nilai = Decimal(teks.replace(",", "."))
+    except InvalidOperation:
+        return None
+    if not nilai.is_finite() or nilai < 0 or nilai > 100:
+        return None
+    return nilai
+
+
+def _valid(nama, telepon, keahlian, status, persen_komisi):
     if not nama or not keahlian:
         return "Nama dan keahlian wajib diisi!"
     if len(nama) > 100 or len(telepon) > 20:
@@ -29,6 +43,8 @@ def _valid(nama, telepon, keahlian, status):
         return "Keahlian tidak valid!"
     if status not in STATUS:
         return "Status teknisi tidak valid!"
+    if persen_komisi is None:
+        return "Persen komisi harus antara 0 sampai 100!"
     return None
 
 
@@ -48,13 +64,15 @@ def index():
 @teknisi_bp.route("/teknisi/tambah", methods=["GET", "POST"])
 def tambah():
     if request.method == "POST":
-        nama, telepon, keahlian, status = _ambil_form()
-        pesan = _valid(nama, telepon, keahlian, status)
+        nama, telepon, keahlian, status, persen_teks = _ambil_form()
+        persen_komisi = _persen_komisi(persen_teks)
+        pesan = _valid(nama, telepon, keahlian, status, persen_komisi)
         if pesan:
             flash(pesan, "danger")
             return redirect(url_for("teknisi.tambah"))
         try:
-            teknisi_model.tambah(nama, telepon, keahlian, status)
+            teknisi_model.tambah(nama, telepon, keahlian, status,
+                                 persen_komisi)
         except Exception as error:
             print(f"Gagal menambahkan teknisi: {error}")
             flash("Teknisi gagal ditambahkan. Periksa kembali data dan koneksi database.", "danger")
@@ -69,8 +87,9 @@ def tambah():
 @teknisi_bp.route("/teknisi/edit/<int:id>", methods=["GET", "POST"])
 def edit(id):
     if request.method == "POST":
-        nama, telepon, keahlian, status = _ambil_form()
-        pesan = _valid(nama, telepon, keahlian, status)
+        nama, telepon, keahlian, status, persen_teks = _ambil_form()
+        persen_komisi = _persen_komisi(persen_teks)
+        pesan = _valid(nama, telepon, keahlian, status, persen_komisi)
         if pesan:
             flash(pesan, "danger")
             return redirect(url_for("teknisi.edit", id=id))
@@ -78,7 +97,8 @@ def edit(id):
             if teknisi_model.cari(id) is None:
                 flash("Teknisi tidak ditemukan!", "warning")
                 return redirect(url_for("teknisi.index"))
-            teknisi_model.ubah(id, nama, telepon, keahlian, status)
+            teknisi_model.ubah(id, nama, telepon, keahlian, status,
+                               persen_komisi)
         except Exception as error:
             print(f"Gagal memperbarui teknisi: {error}")
             flash("Data teknisi gagal diperbarui.", "danger")

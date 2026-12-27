@@ -35,6 +35,7 @@
         <p>Unit {{ transaksi.jenis_perangkat }} milik <strong>{{ transaksi.nama_pelanggan }}</strong>, {{ kalimat_status }}.</p>
         <div class="meta-chips">
             {% if transaksi.nomor_seri %}<span class="meta-chip">Seri <strong class="mono">{{ transaksi.nomor_seri }}</strong></span>{% endif %}
+            {% if transaksi.imei %}<span class="meta-chip">IMEI <strong class="mono">{{ transaksi.imei }}</strong></span>{% endif %}
             <span class="meta-chip">Teknisi <strong>{{ transaksi.nama_teknisi }}</strong></span>
             {% if estimasi_label %}<span class="meta-chip">Estimasi <strong>{{ estimasi_label }}</strong></span>{% endif %}
         </div>
@@ -76,6 +77,24 @@
                 <span><strong>Cetak Nota</strong><small>Buka nota pelanggan</small></span>
             </a>
             {% endif %}
+        </div>
+        {% endif %}
+        {% if bisa_cetak %}
+        <div class="action-grid">
+            <a href="{{ url_for('nota.struk', id=transaksi.id_servis, lebar=58) }}"
+               class="btn btn-outline-secondary action-tile" target="_blank" rel="noopener">
+                <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21Z"/><path d="M9 8h6M9 12h6"/></svg>
+                </span>
+                <span><strong>Struk 58 mm</strong><small>Cetak thermal kecil</small></span>
+            </a>
+            <a href="{{ url_for('nota.struk', id=transaksi.id_servis, lebar=80) }}"
+               class="btn btn-outline-secondary action-tile" target="_blank" rel="noopener">
+                <span class="action-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21Z"/><path d="M9 8h6M9 12h6"/></svg>
+                </span>
+                <span><strong>Struk 80 mm</strong><small>Cetak thermal besar</small></span>
+            </a>
         </div>
         {% endif %}
         {% if boleh('transaksi_kelola') %}
@@ -138,6 +157,71 @@
                 <dt>Garansi</dt><dd>{{ garansi.label }}</dd>
                 <dt>Telepon pelanggan</dt><dd>{{ transaksi.no_telepon or '-' }}</dd>
             </dl>
+        </section>
+
+        <section class="panel-card" aria-labelledby="persetujuanTitle">
+            <div class="panel-head"><div><h3 id="persetujuanTitle">Persetujuan estimasi</h3>
+                <p>Pelanggan menyetujui atau menolak estimasi lewat tautan WhatsApp, tanpa perlu login.</p></div>
+                {% if persetujuan %}{{ ui.pill({'menunggu': 'Menunggu', 'disetujui': 'Selesai', 'ditolak': 'Dibatalkan'}.get(persetujuan.status, persetujuan.status)) }}{% endif %}
+            </div>
+            {% if persetujuan %}
+            <dl class="kv">
+                <dt>Status persetujuan</dt>
+                <dd><strong>{{ {'menunggu': 'Menunggu jawaban pelanggan', 'disetujui': 'Disetujui pelanggan', 'ditolak': 'Ditolak pelanggan'}.get(persetujuan.status, persetujuan.status) }}</strong></dd>
+                <dt>Estimasi pada tautan</dt>
+                <dd>{{ ui.money(persetujuan.estimasi_total) }}
+                    <small class="text-muted">(jasa {{ ui.money(persetujuan.estimasi_jasa) }} + sparepart {{ ui.money(persetujuan.estimasi_sparepart) }}, dikunci saat tautan dibuat)</small></dd>
+                {% if (persetujuan.estimasi_total|float) != (total_biaya|float) %}
+                <dt>Estimasi sekarang</dt>
+                <dd>{{ ui.money(total_biaya) }}
+                    <small class="text-muted">Berbeda dari angka pada tautan. Buat tautan baru bila pelanggan perlu menyetujui angka terbaru.</small></dd>
+                {% endif %}
+                <dt>Tautan dibuat</dt>
+                <dd>{{ persetujuan.dibuat_pada or '-' }}{% if persetujuan.dibuat_oleh %} oleh {{ persetujuan.dibuat_oleh }}{% endif %}</dd>
+                {% if persetujuan.status == 'menunggu' and persetujuan.kedaluwarsa_pada %}
+                <dt>Berlaku sampai</dt><dd>{{ persetujuan.kedaluwarsa_pada }}</dd>
+                {% endif %}
+                {% if persetujuan.dijawab_pada %}
+                <dt>Dijawab pada</dt><dd>{{ persetujuan.dijawab_pada }}</dd>
+                {% endif %}
+                {% if persetujuan.catatan_pelanggan %}
+                <dt>Catatan pelanggan</dt><dd>{{ persetujuan.catatan_pelanggan }}</dd>
+                {% endif %}
+            </dl>
+            {% else %}
+            <p class="text-muted">Belum ada tautan persetujuan untuk servis ini.</p>
+            {% endif %}
+            {% if link_persetujuan %}
+            <div class="persetujuan-link-box">
+                <label class="form-label" for="linkPersetujuan">Tautan persetujuan (hanya tampil di sesi ini)</label>
+                <div class="persetujuan-link-row">
+                    <input type="text" id="linkPersetujuan" class="form-control mono"
+                           value="{{ link_persetujuan }}" readonly>
+                    <button type="button" class="btn btn-outline-secondary" id="salinLinkPersetujuan">
+                        Salin</button>
+                </div>
+                <small class="text-muted" id="statusSalinLink" role="status"></small>
+            </div>
+            {% endif %}
+            {% if boleh('transaksi_kelola') and status not in ['Diambil', 'Dibatalkan'] %}
+            <div class="persetujuan-aksi-admin">
+                {% if wa_persetujuan %}
+                <a href="{{ wa_persetujuan }}" target="_blank" rel="noopener" class="btn btn-wa">
+                    Kirim Persetujuan via WhatsApp</a>
+                {% endif %}
+                {% if not persetujuan or persetujuan.status != 'disetujui' %}
+                <form method="POST" action="{{ url_for('persetujuan.buat', id=transaksi.id_servis) }}"
+                      {% if persetujuan and persetujuan.status == 'menunggu' %}data-confirm="Buat tautan baru? Tautan lama yang belum dijawab langsung tidak berlaku lagi."{% endif %}>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-primary">
+                        {{ 'Buat Tautan Baru' if persetujuan else 'Buat Tautan Persetujuan' }}</button>
+                </form>
+                {% endif %}
+            </div>
+            <p class="text-muted small-note">Tautan berlaku 7 hari dan hanya bisa
+                dijawab sekali. Yang tersimpan di database hanya sidik jari
+                (hash) tautannya, bukan tautan aslinya.</p>
+            {% endif %}
         </section>
 
         <section class="panel-card">
@@ -347,6 +431,46 @@
             {% endif %}
         </section>
 
+        <section class="panel-card" aria-labelledby="penerimaanTitle">
+            <div class="panel-head"><div><h3 id="penerimaanTitle">Penerimaan unit</h3>
+                <p>Identitas unit dan bukti serah terima saat unit diterima.</p></div></div>
+            <dl class="kv">
+                <dt>Nomor seri</dt><dd class="mono">{{ transaksi.nomor_seri or '-' }}</dd>
+                <dt>IMEI</dt><dd class="mono">{{ transaksi.imei or 'Belum dicatat' }}</dd>
+            </dl>
+            {% if transaksi.tanda_tangan %}
+            <h4 class="subhead mt-3">Tanda tangan pelanggan</h4>
+            <img class="ttd-img" src="{{ transaksi.tanda_tangan }}"
+                 alt="Tanda tangan pelanggan saat unit diterima"
+                 width="300" height="110">
+            {% else %}
+            <p class="text-muted">Belum ada tanda tangan pelanggan tercatat.</p>
+            {% endif %}
+            {% if transaksi.pola_kunci %}
+            <h4 class="subhead mt-3">Pola kunci layar</h4>
+            <p class="text-muted small-note">Hanya untuk membuka unit saat servis.
+                Tidak dicetak di nota dan tidak tampil di halaman publik.</p>
+            <button type="button" class="btn btn-outline-secondary" id="tampilPolaKunci"
+                    aria-expanded="false" aria-controls="polaKunciDetail">
+                Tampilkan Pola Kunci</button>
+            <div id="polaKunciDetail" hidden>
+                <div class="pola-grid pola-grid-readonly" aria-label="Urutan pola kunci">
+                    {% set urutan = transaksi.pola_kunci.split(',') %}
+                    {% for i in range(9) %}
+                    <span class="pola-titik{% if i|string in urutan %} aktif{% endif %}">
+                        <span aria-hidden="true"></span>
+                        {% if i|string in urutan %}<small>{{ urutan.index(i|string) + 1 }}</small>{% endif %}
+                    </span>
+                    {% endfor %}
+                </div>
+                <p class="text-muted small-note">Urutan titik: {{ transaksi.pola_kunci.replace(',', ' - ') }}
+                    (dihitung dari kiri atas, baris demi baris).</p>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Pola kunci tidak dicatat untuk unit ini.</p>
+            {% endif %}
+        </section>
+
         <section class="panel-card">
             <div class="panel-head"><div><h3>Riwayat status</h3>
                 <p>Jejak perubahan status servis ini.</p></div></div>
@@ -420,6 +544,25 @@
             </div>
             <p class="mt-2">{{ ui.pill(bayar.status_bayar) }}</p>
             <p class="text-muted small-note">{{ garansi.label }}</p>
+
+            <hr>
+            <div class="qr-cek">
+                <h4 class="subhead">QR cek status</h4>
+                {% if qr_cek_nota %}
+                <a href="{{ url_cek_nota }}" target="_blank" rel="noopener"
+                   aria-label="Buka halaman cek status nota #{{ transaksi.id_servis }}">
+                    <img src="{{ qr_cek_nota }}" width="148" height="148"
+                         alt="QR cek status servis nota #{{ transaksi.id_servis }}">
+                </a>
+                {% endif %}
+                <p class="text-muted small-note">
+                    Pelanggan memindai QR ini, nomor nota terisi otomatis,
+                    lalu memasukkan nomor telepon terdaftar untuk melihat
+                    status servisnya.
+                </p>
+                <a class="qr-cek-url" href="{{ url_cek_nota }}"
+                   target="_blank" rel="noopener">{{ url_cek_nota }}</a>
+            </div>
 
             <hr>
             {% if status in ['Diambil', 'Dibatalkan'] %}

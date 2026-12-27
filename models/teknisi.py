@@ -20,19 +20,21 @@ class Teknisi(BaseModel):
             (id_teknisi,)
         )
 
-    def tambah(self, nama, telepon, keahlian, status):
+    def tambah(self, nama, telepon, keahlian, status, persen_komisi=0):
         return self._execute(
             """INSERT INTO teknisi
-               (nama_teknisi, no_telepon, keahlian, status)
-               VALUES (%s,%s,%s,%s)""",
-            (nama, telepon, keahlian, status)
+               (nama_teknisi, no_telepon, keahlian, status, persen_komisi)
+               VALUES (%s,%s,%s,%s,%s)""",
+            (nama, telepon, keahlian, status, persen_komisi)
         )
 
-    def ubah(self, id_teknisi, nama, telepon, keahlian, status):
+    def ubah(self, id_teknisi, nama, telepon, keahlian, status,
+             persen_komisi=0):
         return self._execute(
             """UPDATE teknisi SET nama_teknisi=%s, no_telepon=%s,
-               keahlian=%s, status=%s WHERE id_teknisi=%s""",
-            (nama, telepon, keahlian, status, id_teknisi)
+               keahlian=%s, status=%s, persen_komisi=%s
+               WHERE id_teknisi=%s""",
+            (nama, telepon, keahlian, status, persen_komisi, id_teknisi)
         )
 
     def hapus(self, id_teknisi):

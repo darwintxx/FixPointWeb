@@ -124,6 +124,61 @@
                 <small class="text-muted">0 = tanpa garansi.</small>
             </div>
         </div>
+        <hr>
+
+        <h5 class="mb-3">Penerimaan Unit (opsional)</h5>
+        <p class="text-muted small-note">Isi bila pelanggan ada di tempat.
+            Semua boleh dikosongkan, alur lama tetap jalan.</p>
+
+        <div class="mb-3">
+            <label class="form-label" for="imei">IMEI Perangkat</label>
+            <input type="text" name="imei" id="imei" class="form-control"
+                   maxlength="32" inputmode="numeric"
+                   placeholder="15 digit, cek dengan *#06#">
+            <small class="text-muted">Tersimpan di data perangkat. IMEI penuh
+                hanya tampil untuk pengguna login dan di nota.</small>
+        </div>
+
+        <div class="penerimaan-grid">
+            <div class="penerimaan-box">
+                <span class="form-label" id="labelTandaTangan">Tanda tangan pelanggan</span>
+                <canvas id="canvasTandaTangan" class="canvas-ttd" width="600" height="220"
+                        role="img" aria-labelledby="labelTandaTangan"
+                        aria-describedby="bantuanTandaTangan"></canvas>
+                <small class="text-muted" id="bantuanTandaTangan">
+                    Minta pelanggan menggambar tanda tangan dengan jari atau mouse
+                    di kotak ini.</small>
+                <div class="penerimaan-aksi">
+                    <button type="button" class="btn btn-outline-secondary" id="hapusTandaTangan">
+                        Hapus / Ulangi</button>
+                    <span class="text-muted small-note" id="statusTandaTangan" role="status">
+                        Belum ada tanda tangan.</span>
+                </div>
+                <input type="hidden" name="tanda_tangan" id="tanda_tangan">
+            </div>
+
+            <div class="penerimaan-box">
+                <span class="form-label" id="labelPolaKunci">Pola kunci layar</span>
+                <div class="pola-grid" id="polaGrid" role="group" aria-labelledby="labelPolaKunci">
+                    {% for i in range(9) %}
+                    <button type="button" class="pola-titik" data-titik="{{ i }}"
+                            aria-label="Titik pola {{ i + 1 }}" aria-pressed="false">
+                        <span aria-hidden="true"></span></button>
+                    {% endfor %}
+                </div>
+                <small class="text-muted">Klik titik mengikuti urutan pola kunci
+                    pelanggan, minimal 4 titik. Hanya tampil di detail transaksi
+                    untuk pengguna login, tidak di nota atau halaman publik.</small>
+                <div class="penerimaan-aksi">
+                    <button type="button" class="btn btn-outline-secondary" id="hapusPolaKunci">
+                        Hapus Pola</button>
+                    <span class="text-muted small-note" id="statusPolaKunci" role="status">
+                        Belum ada pola dicatat.</span>
+                </div>
+                <input type="hidden" name="pola_kunci" id="pola_kunci">
+            </div>
+        </div>
+
         <div class="form-actions">
 
         <button type="submit" class="btn btn-primary">
