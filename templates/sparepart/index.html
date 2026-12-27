@@ -30,7 +30,13 @@
             <tbody>
                 {% for s in sparepart %}
                 {% set stok_status = 'Habis' if s.stok == 0 else ('Menipis' if s.stok <= s.stok_minimum else 'Tersedia') %}
-                <tr>
+                <tr data-sparepart
+                    data-id="{{ s.id_sparepart }}"
+                    data-nama="{{ s.nama_sparepart }}"
+                    data-stok="{{ s.stok }}"
+                    data-minimum="{{ s.stok_minimum }}"
+                    data-satuan="{{ s.satuan or '' }}"
+                    data-href="{{ url_for('sparepart.index') }}">
                     <td><strong>{{ s.nama_sparepart }}</strong>
                         <small class="d-block text-muted">minimum {{ s.stok_minimum }} {{ s.satuan or '' }}</small></td>
                     <td><span class="tag">{{ s.kategori }}</span></td>

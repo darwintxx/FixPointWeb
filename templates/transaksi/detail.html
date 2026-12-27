@@ -383,6 +383,41 @@
                 <i style="width:{{ persen_bayar }}%"></i>
             </div>
             <div class="pay-progress-label"><span>Terbayar {{ persen_bayar }}%</span><span>Sisa {{ ui.money(bayar.sisa) }}</span></div>
+            {# Rincian biaya dengan bar persentase, khusus mobile. #}
+            {% set jasa_num = transaksi.biaya_jasa|float %}
+            {% set spare_num = total_sparepart|float %}
+            {% set jasa_pct = ((jasa_num / total_num * 100)|round|int) if total_num > 0 else 0 %}
+            {% set spare_pct = ((spare_num / total_num * 100)|round|int) if total_num > 0 else 0 %}
+            <div class="m-cost-bars" aria-label="Rincian biaya">
+                {% for item in sparepart_digunakan %}
+                {% set item_pct = (((item.subtotal|float) / total_num * 100)|round|int) if total_num > 0 else 0 %}
+                <div class="m-cost-bar">
+                    <div class="m-cost-bar-head">
+                        <span class="m-cost-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12v9"/></svg></span>
+                        <strong>{{ item.nama_sparepart }}</strong><span>{{ item_pct }}%</span>
+                    </div>
+                    <div class="m-bar"><i style="width:{{ item_pct }}%"></i></div>
+                    <small>{{ ui.money(item.subtotal) }} dari {{ ui.money(total_biaya) }}</small>
+                </div>
+                {% endfor %}
+                <div class="m-cost-bar">
+                    <div class="m-cost-bar-head">
+                        <span class="m-cost-icon m-cost-icon-jasa" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z"/></svg></span>
+                        <strong>Biaya Jasa</strong><span>{{ jasa_pct }}%</span>
+                    </div>
+                    <div class="m-bar m-bar-jasa"><i style="width:{{ jasa_pct }}%"></i></div>
+                    <small>{{ ui.money(transaksi.biaya_jasa) }} dari {{ ui.money(total_biaya) }}</small>
+                </div>
+                <div class="m-cost-bar">
+                    <div class="m-cost-bar-head">
+                        <span class="m-cost-icon m-cost-icon-garansi" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                        <strong>Garansi</strong><span>{% if garansi.hari %}{{ garansi.hari }} hari{% else %}Tanpa garansi{% endif %}</span>
+                    </div>
+                </div>
+            </div>
             <p class="mt-2">{{ ui.pill(bayar.status_bayar) }}</p>
             <p class="text-muted small-note">{{ garansi.label }}</p>
 

@@ -23,6 +23,44 @@
         </div>
     </div>
 
+    {# Beranda mobile gaya aplikasi (hanya tampil <=860px, diisi app.js
+       dari baris transaksi asli; label sesuai yang benar-benar dihitung). #}
+    <div class="m-dash">
+        <p class="m-greeting"><small id="mGreetingTime">Selamat pagi,</small>
+            <strong>{{ session.get('nama_pengguna') or 'FixPoint' }}</strong></p>
+        <section class="m-hero" aria-label="Nilai servis masuk bulan ini">
+            <small>Total nilai servis masuk bulan ini</small>
+            <strong id="mHeroTotal">—</strong>
+            <span id="mHeroSub">Memuat data servis…</span>
+            <span class="m-hero-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/></svg>
+            </span>
+        </section>
+        <div class="m-sec-head"><h3>Status Servis</h3>
+            <a href="{{ url_for('transaksi.index') }}">Lihat Semua</a></div>
+        <section class="m-status-card" aria-label="Jumlah unit per status servis">
+            <a href="{{ url_for('transaksi.index', keyword='Menunggu') }}">
+                <span class="m-status-icon m-icon-menunggu" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+                <span class="m-status-copy"><strong>Menunggu</strong><small>Belum dikerjakan</small></span>
+                <span class="m-status-count" data-m-count="menunggu">—</span>
+            </a>
+            <a href="{{ url_for('transaksi.index', keyword='Diproses') }}">
+                <span class="m-status-icon m-icon-diproses" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z"/></svg></span>
+                <span class="m-status-copy"><strong>Sedang Diproses</strong><small>Termasuk menunggu sparepart</small></span>
+                <span class="m-status-count" data-m-count="proses">—</span>
+            </a>
+            <a href="{{ url_for('transaksi.index', keyword='Selesai') }}">
+                <span class="m-status-icon m-icon-selesai" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg></span>
+                <span class="m-status-copy"><strong>Selesai</strong><small>Siap diambil pelanggan</small></span>
+                <span class="m-status-count" data-m-count="selesai">—</span>
+            </a>
+        </section>
+        <div class="m-sec-head"><h3>Ringkasan Servis</h3><span>Semua Transaksi</span></div>
+    </div>
+
     <section class="dash-kpis" aria-label="Ringkasan status servis">
         <a class="dash-kpi" href="{{ url_for('transaksi.index') }}">
             <span class="dash-kpi-top"><span>Total transaksi</span><span class="dash-kpi-icon" aria-hidden="true">◎</span></span>

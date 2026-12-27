@@ -87,21 +87,90 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  initMenuSheet();
+  initNotifications();
+  initMobileJobGroups();
   initDashboard();
 });
 
-// Tombol tema di topbar: pilihan disimpan, kunjungan pertama ikut sistem
-// (tema awal diterapkan skrip kecil di <head> base.html).
+/* Sheet Menu mobile: semua menu + Cek Nota + Keluar. */
+function initMenuSheet() {
+  const btn = document.getElementById("menuSheetBtn");
+  const sheet = document.getElementById("menuSheet");
+  const backdrop = document.getElementById("menuSheetBackdrop");
+  const closeBtn = document.getElementById("menuSheetClose");
+  if (!btn || !sheet || !backdrop) return;
+  const setOpen = (open) => {
+    if (open) window.__closeNotifSheet?.();
+    sheet.hidden = !open;
+    backdrop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    document.body.classList.toggle("menu-sheet-open", open);
+    if (open) closeBtn?.focus();
+    else btn.focus();
+  };
+  window.__closeMenuSheet = () => { if (!sheet.hidden) setOpen(false); };
+  btn.addEventListener("click", () => setOpen(sheet.hidden));
+  closeBtn?.addEventListener("click", () => setOpen(false));
+  backdrop.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !sheet.hidden) setOpen(false);
+  });
+}
+
+/* Kartu transaksi mobile dikelompokkan Hari Ini / Kemarin / tanggal,
+   urut tanggal masuk terbaru. Hanya menyusun ulang tampilan kartu. */
+function initMobileJobGroups() {
+  const list = document.getElementById("mJobList");
+  if (!list) return;
+  const cards = [...list.querySelectorAll(".m-job")];
+  if (!cards.length) return;
+  cards.sort((a, b) =>
+    String(b.dataset.mDate).localeCompare(String(a.dataset.mDate)) ||
+    (+b.dataset.mId - +a.dataset.mId));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
+  const label = (value) => {
+    const d = dashDate(value);
+    if (!d) return "Tanpa tanggal";
+    if (dashKey(d) === dashKey(today)) return "Hari Ini";
+    if (dashKey(d) === dashKey(yesterday)) return "Kemarin";
+    return new Intl.DateTimeFormat("id-ID",
+      { day: "numeric", month: "short", year: "numeric" }).format(d);
+  };
+  let lastLabel = null;
+  cards.forEach((card) => {
+    const text = label(card.dataset.mDate);
+    if (text !== lastLabel) {
+      const head = document.createElement("p");
+      head.className = "m-job-group";
+      head.textContent = text;
+      list.appendChild(head);
+      lastLabel = text;
+    }
+    list.appendChild(card);
+  });
+}
+
+// Tombol tema: di desktop tetap ikon topbar, di mobile pindah ke sheet
+// Menu. Keduanya tersinkron; pilihan disimpan, kunjungan pertama ikut
+// sistem (tema awal diterapkan skrip kecil di <head> base.html).
 function initThemeToggle() {
   const btn = document.getElementById("themeToggle");
-  if (!btn) return;
+  const menuBtn = document.getElementById("menuThemeBtn");
+  const menuLabel = document.getElementById("menuThemeLabel");
+  const menuState = document.getElementById("menuThemeState");
+  if (!btn && !menuBtn) return;
   const sync = () => {
     const dark = document.documentElement.dataset.theme === "dark";
-    btn.setAttribute("aria-pressed", String(dark));
-    btn.title = dark ? "Ganti ke tema terang" : "Ganti ke tema gelap";
+    btn?.setAttribute("aria-pressed", String(dark));
+    if (btn) btn.title = dark ? "Ganti ke tema terang" : "Ganti ke tema gelap";
+    menuBtn?.setAttribute("aria-pressed", String(dark));
+    if (menuLabel) menuLabel.textContent = dark ? "Tema terang" : "Tema gelap";
+    if (menuState) menuState.textContent = dark
+      ? "Sekarang tema gelap" : "Sekarang tema terang";
   };
-  sync();
-  btn.addEventListener("click", () => {
+  const toggle = () => {
     const dark = document.documentElement.dataset.theme !== "dark";
     if (dark) {
       document.documentElement.dataset.theme = "dark";
@@ -112,7 +181,221 @@ function initThemeToggle() {
       localStorage.setItem("fixpoint-theme", dark ? "dark" : "light");
     } catch { /* penyimpanan tidak tersedia: tema berlaku sesi ini saja */ }
     sync();
+  };
+  sync();
+  btn?.addEventListener("click", toggle);
+  menuBtn?.addEventListener("click", toggle);
+}
+
+/* Notifikasi mobile: diturunkan dari data asli daftar transaksi yang
+   sudah ada (baris [data-job]) dan stok sparepart ([data-sparepart],
+   hanya bila peran berhak membuka halaman sparepart). Tidak ada
+   endpoint baru dan tidak ada notifikasi karangan. Status dibaca
+   disimpan di localStorage per id+jenis. */
+const NOTIF_READ_KEY = "fixpoint-notif-read";
+const NOTIF_ICONS = {
+  selesai: '<path d="m5 13 4 4L19 7"/><circle cx="12" cy="12" r="9"/>',
+  estimasi: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  menunggu: '<path d="M6 3h12M6 21h12M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
+  "belum-lunas": '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+  stok: '<path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12v9"/>',
+};
+
+function notifReadSet() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(NOTIF_READ_KEY) || "[]"));
+  } catch { return new Set(); }
+}
+function notifSaveRead(set) {
+  try {
+    localStorage.setItem(NOTIF_READ_KEY, JSON.stringify([...set].slice(-300)));
+  } catch { /* abaikan: badge berlaku sesi ini saja */ }
+}
+function notifDaysAgo(dateStr) {
+  const d = dashDate(dateStr);
+  if (!d) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((today - d) / 86400000);
+}
+function notifWhen(days) {
+  if (days === null) return "";
+  if (days <= 0) return "Hari ini";
+  if (days === 1) return "Kemarin";
+  return `${days} hari lalu`;
+}
+const notifRupiah = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
+
+function buildNotifications(jobs, spareparts) {
+  const items = [];
+  jobs.forEach((j) => {
+    const sisa = (parseFloat(j.total) || 0) - (parseFloat(j.dibayar) || 0);
+    const masuk = notifDaysAgo(j.date);
+    if (j.status === "Selesai") {
+      items.push({ key: `selesai:${j.id}`, type: "selesai", priority: 1,
+        title: "Servis selesai, siap diambil",
+        sub: `${j.device} milik ${j.owner} · Nota #${j.id}`,
+        when: masuk, href: j.href });
+    }
+    const est = j.estimasi ? notifDaysAgo(j.estimasi) : null;
+    if (est !== null && est > 0 &&
+        !["Selesai", "Diambil", "Dibatalkan"].includes(j.status)) {
+      items.push({ key: `estimasi:${j.id}`, type: "estimasi", priority: 2,
+        title: "Estimasi selesai sudah lewat",
+        sub: `${j.device} milik ${j.owner} · estimasi ${dashFmt(j.estimasi)}, status ${j.status}`,
+        when: est, href: j.href });
+    }
+    if (j.status === "Menunggu" && masuk !== null && masuk >= 2) {
+      items.push({ key: `menunggu:${j.id}`, type: "menunggu", priority: 3,
+        title: `Menunggu ${masuk} hari belum dikerjakan`,
+        sub: `${j.device} milik ${j.owner} · masuk ${dashFmt(j.date)}`,
+        when: masuk, href: j.href });
+    }
+    if (sisa > 0 && j.status !== "Dibatalkan") {
+      const final = ["Selesai", "Diambil"].includes(j.status);
+      items.push({ key: `belum-lunas:${j.id}`, type: "belum-lunas",
+        priority: final ? 4 : 6,
+        title: `Belum lunas, sisa ${notifRupiah(sisa)}`,
+        sub: `${j.device} milik ${j.owner} · Nota #${j.id} · ${j.status}`,
+        when: masuk, href: j.href });
+    }
   });
+  spareparts.forEach((s) => {
+    const stok = parseFloat(s.stok), minimum = parseFloat(s.minimum);
+    if (Number.isFinite(stok) && Number.isFinite(minimum) && stok <= minimum) {
+      items.push({ key: `stok:${s.id}`, type: "stok", priority: 5,
+        title: stok === 0 ? "Stok sparepart habis" : "Stok sparepart menipis",
+        sub: `${s.nama} · sisa ${stok} ${s.satuan || ""} (minimum ${minimum})`.trim(),
+        when: null, href: s.href });
+    }
+  });
+  return items
+    .sort((a, b) => a.priority - b.priority ||
+      (b.when ?? -1) - (a.when ?? -1))
+    .slice(0, 20);
+}
+
+function initNotifications() {
+  const btn = document.getElementById("notifBtn");
+  const badge = document.getElementById("notifBadge");
+  const sheet = document.getElementById("notifSheet");
+  const backdrop = document.getElementById("notifBackdrop");
+  const list = document.getElementById("notifList");
+  const closeBtn = document.getElementById("notifClose");
+  const markAll = document.getElementById("notifMarkAll");
+  const sub = document.getElementById("notifSheetSub");
+  if (!btn || !sheet || !backdrop || !list) return;
+  // Desktop tidak punya ikon notif; jangan fetch apa-apa di sana.
+  if (!window.matchMedia("(max-width: 860px)").matches) return;
+
+  let items = [];
+  let loaded = false;
+  let failed = false;
+  const read = notifReadSet();
+
+  const unread = () => items.filter((i) => !read.has(i.key)).length;
+  const syncBadge = () => {
+    const n = unread();
+    badge.hidden = n === 0;
+    badge.textContent = n > 99 ? "99+" : String(n);
+    btn.setAttribute("aria-label",
+      n ? `Notifikasi, ${n} belum dibaca` : "Notifikasi");
+    if (markAll) markAll.hidden = n === 0;
+    if (sub) sub.textContent = !loaded ? "Memuat…"
+      : failed ? "Tidak bisa memuat data"
+      : items.length ? `${items.length} hal perlu perhatianmu`
+      : "Semua aman";
+  };
+  const render = () => {
+    syncBadge();
+    if (!loaded) {
+      list.innerHTML = '<p class="notif-state">Memuat notifikasi…</p>';
+      return;
+    }
+    if (failed) {
+      list.innerHTML = `<p class="notif-state"><strong>Notifikasi tidak bisa dimuat</strong>
+        Data servis tidak terjangkau dari sini. Coba buka lagi nanti.</p>`;
+      return;
+    }
+    if (!items.length) {
+      list.innerHTML = `<p class="notif-state"><strong>Tidak ada notifikasi</strong>
+        Tidak ada servis atau stok yang perlu perhatian saat ini.</p>`;
+      return;
+    }
+    list.innerHTML = items.map((i) => {
+      const isRead = read.has(i.key);
+      return `<a class="notif-item${isRead ? " is-read" : ""}" href="${escapeHtml(i.href)}">
+        <span class="notif-icon notif-icon-${i.type}">
+          <svg viewBox="0 0 24 24" aria-hidden="true">${NOTIF_ICONS[i.type] || ""}</svg>
+        </span>
+        <span class="notif-copy"><strong>${escapeHtml(i.title)}</strong>
+          <small>${escapeHtml(i.sub)}</small></span>
+        ${isRead ? "" : '<span class="notif-dot" aria-label="Belum dibaca"></span>'}
+        <span class="notif-when">${escapeHtml(notifWhen(i.when))}</span>
+      </a>`;
+    }).join("");
+  };
+  const markShownRead = () => {
+    let changed = false;
+    items.forEach((i) => {
+      if (!read.has(i.key)) { read.add(i.key); changed = true; }
+    });
+    if (changed) notifSaveRead(read);
+  };
+
+  const setOpen = (open) => {
+    if (open) window.__closeMenuSheet?.();
+    sheet.hidden = !open;
+    backdrop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    document.body.classList.toggle("notif-open", open);
+    if (open) {
+      render();
+      // Membuka panel = yang tampil dianggap dibaca; badge hilang,
+      // item tetap tampil redup selama kondisinya masih ada.
+      markShownRead();
+      syncBadge();
+      closeBtn?.focus();
+    } else {
+      btn.focus();
+    }
+  };
+  window.__closeNotifSheet = () => { if (!sheet.hidden) setOpen(false); };
+  btn.addEventListener("click", () => setOpen(sheet.hidden));
+  closeBtn?.addEventListener("click", () => setOpen(false));
+  backdrop.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !sheet.hidden) setOpen(false);
+  });
+  markAll?.addEventListener("click", () => {
+    markShownRead();
+    render();
+  });
+
+  render();
+  (async () => {
+    try {
+      const fetchRows = async (url, selector) => {
+        if (!url) return [];
+        const res = await fetch(url, { headers: { Accept: "text/html" } });
+        // Redirect ke login / tidak berhak: jangan bocorkan apa pun.
+        if (!res.ok || /\/login/.test(new URL(res.url).pathname)) {
+          throw new Error(res.status);
+        }
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        return [...doc.querySelectorAll(selector)].map((row) => ({ ...row.dataset }));
+      };
+      const [jobs, spareparts] = await Promise.all([
+        fetchRows(btn.dataset.source, "[data-job]"),
+        fetchRows(btn.dataset.sparepartSource, "[data-sparepart]")
+          .catch(() => []),
+      ]);
+      items = buildNotifications(jobs, spareparts);
+    } catch {
+      failed = true;
+    }
+    loaded = true;
+    render();
+  })();
 }
 
 /* Dashboard ala Tasker: KPI, chart aktivitas, donut status, dan daftar
@@ -147,14 +430,56 @@ function dashInitials(name) {
     .map((w) => w[0]?.toUpperCase() || "").join("") || "?";
 }
 
+/* Beranda mobile: sapaan sesuai jam lokal, hero nilai servis masuk
+   bulan berjalan (total biaya transaksi yang masuk bulan ini, di luar
+   yang dibatalkan) + jumlah sudah dibayarnya, dan kartu status.
+   Semua dari baris transaksi asli, tanpa angka karangan. */
+function renderDashMobile(jobs) {
+  const greet = document.getElementById("mGreetingTime");
+  if (greet) {
+    const h = new Date().getHours();
+    greet.textContent = h < 11 ? "Selamat pagi,"
+      : h < 15 ? "Selamat siang,"
+      : h < 19 ? "Selamat sore," : "Selamat malam,";
+  }
+  const count = (statuses) => jobs.filter((j) => statuses.includes(j.status)).length;
+  const counts = {
+    menunggu: count(["Menunggu"]),
+    proses: count(["Diproses", "Menunggu Sparepart"]),
+    selesai: count(["Selesai"]),
+  };
+  Object.entries(counts).forEach(([key, value]) => {
+    const el = document.querySelector(`[data-m-count="${key}"]`);
+    if (el) el.textContent = `${value} unit`;
+  });
+  const heroTotal = document.getElementById("mHeroTotal");
+  const heroSub = document.getElementById("mHeroSub");
+  if (!heroTotal || !heroSub) return;
+  const now = new Date();
+  const bulanIni = jobs.filter((j) => {
+    const d = dashDate(j.date);
+    return d && d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() && j.status !== "Dibatalkan";
+  });
+  const rupiah = (n) => "Rp " + Math.round(n).toLocaleString("id-ID");
+  const total = bulanIni.reduce((sum, j) => sum + (parseFloat(j.total) || 0), 0);
+  const dibayar = bulanIni.reduce((sum, j) => sum + (parseFloat(j.dibayar) || 0), 0);
+  heroTotal.textContent = rupiah(total);
+  heroSub.textContent = bulanIni.length
+    ? `${bulanIni.length} transaksi masuk · ${rupiah(dibayar)} sudah dibayar`
+    : "Belum ada transaksi masuk bulan ini";
+}
+
 async function initDashboard() {
   const dash = document.getElementById("dash");
   if (!dash) return;
+  renderDashMobile([]);
   try {
     const res = await fetch(dash.dataset.source, { headers: { Accept: "text/html" } });
     if (!res.ok) throw new Error(res.status);
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
     const jobs = [...doc.querySelectorAll("[data-job]")].map((row) => ({ ...row.dataset }));
+    renderDashMobile(jobs);
     renderDashKpis(jobs);
     renderDashActivity(jobs);
     renderDashDonut(jobs);
@@ -169,6 +494,8 @@ async function initDashboard() {
     });
     const legend = document.getElementById("dashLegend");
     if (legend) legend.innerHTML = `<li class="dash-empty">Status tidak bisa dimuat.</li>`;
+    const heroSub = document.getElementById("mHeroSub");
+    if (heroSub) heroSub.textContent = "Data servis tidak bisa dimuat di sini";
   }
 }
 
