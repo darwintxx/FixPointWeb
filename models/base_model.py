@@ -14,6 +14,12 @@ class BaseModel:
     table = None
     primary_key = None
 
+    def jumlah(self):
+        """COUNT(*) tanpa memuat seluruh baris (untuk dashboard)."""
+        baris = self._fetch_one(
+            f"SELECT COUNT(*) AS jumlah FROM {self.table}")
+        return baris["jumlah"] if baris else 0
+
     def _fetch_all(self, sql, params=()):
         conn = get_connection()
         if conn is None:

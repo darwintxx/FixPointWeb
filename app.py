@@ -6,7 +6,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from models import Pelanggan, Perangkat, Teknisi, Sparepart, TransaksiServis
-from models.fitur import boleh
+from models.fitur import boleh, peran_aman
 from models.migrasi import pastikan_skema
 from models.pengguna import Pengguna
 from routes.laporan import laporan_bp
@@ -30,7 +30,13 @@ app.config.from_object(Config)
 # X-Forwarded-For kiriman klien sendiri tidak dipercaya bebas.
 # Jangan menaikkan angka ini; di produksi aplikasi hanya boleh
 # dijangkau lewat proxy Railway, bukan langsung.
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+# ProxyFix hanya dipasang bila memang di belakang proxy tepercaya
+# (Config.TRUST_PROXY). Di jaringan lokal tanpa proxy, header itu
+# kiriman klien sendiri: mempercayainya membuat rate limit bisa
+# dilewati dengan IP palsu dan tautan QR/WhatsApp bisa diracuni
+# host palsu.
+if Config.TRUST_PROXY:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 # Batas unggahan foto kondisi unit (form foto maksimal 5 MB).
 app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 
@@ -185,9 +191,16 @@ def periksa_peran():
         flash("Akun kamu sudah tidak ada. Silakan login lagi.", "warning")
         return redirect(url_for("auth.login"))
     if akun != "galat":
-        session["peran"] = akun.get("peran") or "admin"
+        # Sesi dicabut bila password direset atau peran diganti
+        # setelah login (sesi_versi di database lebih baru).
+        if session.get("sesi_versi") != (akun.get("sesi_versi") or 1):
+            session.clear()
+            flash("Sesi kamu sudah tidak berlaku. Silakan login lagi.",
+                  "warning")
+            return redirect(url_for("auth.login"))
+        session["peran"] = peran_aman(akun.get("peran"))
         session["nama_pengguna"] = akun.get("nama") or akun["username"]
-    peran = session.get("peran") or "admin"
+    peran = peran_aman(session.get("peran"))
     area = AREA_ENDPOINT.get(request.endpoint) or \
         AREA_BLUEPRINT.get(request.blueprint)
     if area and not boleh(peran, area):
@@ -206,9 +219,9 @@ def sediakan_csrf_token():
 
     return {"csrf_token": csrf_token,
                 "csp_nonce": getattr(g, "csp_nonce", ""),
-                "peran_aktif": session.get("peran") or "admin",
+                "peran_aktif": peran_aman(session.get("peran")),
                 "boleh": lambda area: boleh(
-                    session.get("peran") or "admin", area)}
+                    peran_aman(session.get("peran")), area)}
 
 
 @app.errorhandler(400)
@@ -231,10 +244,10 @@ def halaman_error(error):
 def dashboard():
     try:
         data = {
-            "pelanggan": len(Pelanggan().semua()),
-            "perangkat": len(Perangkat().semua()),
-            "teknisi": len(Teknisi().semua()),
-            "servis": len(TransaksiServis().semua()),
+            "pelanggan": Pelanggan().jumlah(),
+            "perangkat": Perangkat().jumlah(),
+            "teknisi": Teknisi().jumlah(),
+            "servis": TransaksiServis().jumlah(),
             "sparepart": (Sparepart().ringkasan_stok() or {}).get("total_item", 0)
         }
         return render_template("dashboard.html", data=data,
@@ -254,12 +267,14 @@ def cari():
     if not keyword:
         return redirect(url_for("dashboard"))
     try:
+        # Hasil pencarian dibatasi per modul supaya kata kunci umum
+        # tidak memuat seluruh tabel ke memori/halaman.
         hasil = {
-            "transaksi": TransaksiServis().semua(keyword),
-            "pelanggan": Pelanggan().semua(keyword),
-            "perangkat": Perangkat().semua(keyword),
-            "teknisi": Teknisi().semua(keyword),
-            "sparepart": Sparepart().semua(keyword),
+            "transaksi": TransaksiServis().semua(keyword, batas=50),
+            "pelanggan": Pelanggan().semua(keyword, batas=50),
+            "perangkat": Perangkat().semua(keyword, batas=50),
+            "teknisi": Teknisi().semua(keyword, batas=50),
+            "sparepart": Sparepart().semua(keyword, batas=50),
         }
     except Exception as error:
         print(f"Gagal mencari: {error}")
@@ -293,12 +308,16 @@ def _alamat_wifi():
 
 
 if __name__ == "__main__":
+    # Host/port dari config (.env): bawaan 127.0.0.1, jadi hanya
+    # laptop ini yang bisa membuka. FLASK_HOST=0.0.0.0 membuka ke
+    # jaringan WiFi yang sama (halaman login ikut terjangkau).
     print("FixPoint berjalan:")
-    print("  Di laptop ini : http://127.0.0.1:5000")
-    for ip in _alamat_wifi():
-        print(f"  Dari HP (WiFi yang sama): http://{ip}:5000")
+    print(f"  Di laptop ini : http://127.0.0.1:{Config.PORT}")
+    if Config.HOST == "0.0.0.0":
+        for ip in _alamat_wifi():
+            print(f"  Dari HP (WiFi yang sama): http://{ip}:{Config.PORT}")
     app.run(
-        host="0.0.0.0",
-        port=5000,
+        host=Config.HOST,
+        port=Config.PORT,
         debug=False
     )

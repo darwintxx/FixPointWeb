@@ -1,5 +1,7 @@
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from connection import get_connection
+
 from .base_model import BaseModel
 
 
@@ -23,9 +25,26 @@ class Pengguna(BaseModel):
                 nama VARCHAR(100),
                 password_hash VARCHAR(255) NOT NULL,
                 peran VARCHAR(20) NOT NULL DEFAULT 'admin',
+                sesi_versi INT NOT NULL DEFAULT 1,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )"""
         )
+        # Tabel lama belum punya sesi_versi (penanda pencabutan sesi
+        # saat password direset). ALTER gagal bila kolom sudah ada;
+        # itu bukan error.
+        try:
+            self._execute(
+                "ALTER TABLE pengguna ADD COLUMN "
+                "sesi_versi INT NOT NULL DEFAULT 1")
+        except Exception:
+            pass
+        # Sentinel setup: baris tunggal yang dikunci saat admin
+        # pertama dibuat, supaya dua request setup bersamaan tidak
+        # sama-sama lolos (lihat buat_admin_pertama).
+        self._execute(
+            """CREATE TABLE IF NOT EXISTS kunci_setup (
+                id INT PRIMARY KEY
+            )""")
         Pengguna._tabel_siap = True
 
     def ada_pengguna(self):
@@ -40,19 +59,65 @@ class Pengguna(BaseModel):
         )
 
     def buat_admin(self, username, nama, password, peran="admin"):
-        self._pastikan_tabel()
         if peran not in ("admin", "teknisi", "kasir"):
-            peran = "admin"
+            # Peran tidak dikenal tidak boleh diam-diam jadi admin.
+            raise ValueError("Peran tidak valid.")
+        self._pastikan_tabel()
         return self._execute(
             """INSERT INTO pengguna (username, nama, password_hash, peran)
                VALUES (%s, %s, %s, %s)""",
             (username, nama, generate_password_hash(password), peran),
         )
 
+    def buat_admin_pertama(self, username, nama, password):
+        """Buat admin pertama secara atomik. False bila sudah ada akun.
+
+        Baris sentinel kunci_setup disisipkan dalam transaksi yang
+        sama: request setup kedua yang bersamaan akan gagal di kunci
+        unik sentinel (atau melihat pengguna sudah ada), jadi tidak
+        ada dua admin pertama. Sentinel yang ter-commit menutup setup
+        untuk selamanya.
+        """
+        self._pastikan_tabel()
+        conn = get_connection()
+        if conn is None:
+            raise ConnectionError("Koneksi database gagal!")
+        cursor = None
+        try:
+            cursor = conn.cursor()
+            conn.start_transaction()
+            try:
+                cursor.execute("INSERT INTO kunci_setup (id) VALUES (1)")
+            except Exception:
+                conn.rollback()
+                return False
+            cursor.execute("SELECT COUNT(*) FROM pengguna")
+            if cursor.fetchone()[0]:
+                conn.rollback()
+                return False
+            cursor.execute(
+                """INSERT INTO pengguna
+                       (username, nama, password_hash, peran)
+                   VALUES (%s, %s, %s, 'admin')""",
+                (username, nama, generate_password_hash(password)),
+            )
+            conn.commit()
+            return True
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            if cursor is not None:
+                cursor.close()
+            conn.close()
+
     def ubah_peran(self, username, peran):
         self._pastikan_tabel()
+        # sesi_versi naik: sesi lama akun itu dicabut, harus login
+        # ulang dengan peran barunya.
         return self._execute(
-            "UPDATE pengguna SET peran = %s WHERE username = %s",
+            "UPDATE pengguna SET peran = %s, "
+            "sesi_versi = sesi_versi + 1 WHERE username = %s",
             (peran, username),
         )
 
@@ -89,8 +154,11 @@ class Pengguna(BaseModel):
 
     def reset_password(self, username, password_baru):
         self._pastikan_tabel()
+        # sesi_versi naik: semua sesi lama akun itu (termasuk cookie
+        # yang mungkin dicuri) dicabut di request berikutnya.
         return self._execute(
-            "UPDATE pengguna SET password_hash = %s WHERE username = %s",
+            "UPDATE pengguna SET password_hash = %s, "
+            "sesi_versi = sesi_versi + 1 WHERE username = %s",
             (generate_password_hash(password_baru), username),
         )
 

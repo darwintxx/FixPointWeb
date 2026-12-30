@@ -8,7 +8,7 @@ from flask import (Blueprint, Response, flash, redirect, render_template,
                    request, session, url_for)
 
 from connection import get_connection
-from models.fitur import PERAN
+from models.fitur import PERAN, peran_aman
 from keamanan import (bersihkan_percobaan, catat_percobaan_gagal,
                              percobaan_terkunci)
 from models.pengguna import Pengguna
@@ -21,10 +21,23 @@ pengguna_model = Pengguna()
 
 
 def _tujuan_aman(tujuan):
-    """Hanya izinkan redirect ke path lokal setelah login."""
-    if tujuan and tujuan.startswith("/") and not tujuan.startswith("//"):
-        return tujuan
-    return url_for("dashboard")
+    """Hanya izinkan redirect ke path lokal setelah login.
+
+    Backslash ditolak: browser menormalisasi "/\\evil.com" menjadi
+    "//evil.com" (domain luar). Karakter kontrol juga ditolak, dan
+    hasil parse tidak boleh punya scheme/netloc.
+    """
+    from urllib.parse import urlparse
+
+    if not tujuan or not tujuan.startswith("/") \
+            or tujuan.startswith("//") \
+            or "\\" in tujuan \
+            or any(ord(c) < 32 for c in tujuan):
+        return url_for("dashboard")
+    hasil = urlparse(tujuan)
+    if hasil.scheme or hasil.netloc:
+        return url_for("dashboard")
+    return tujuan
 
 
 @auth_bp.route("/setup-admin", methods=["GET", "POST"])
@@ -48,6 +61,7 @@ def setup():
         konfirmasi = request.form.get("konfirmasi_password", "")
 
         if not re.fullmatch(r"[a-z0-9_.-]{3,50}", username):
+            catat_percobaan_gagal("setup", request.remote_addr, "")
             flash("Username 3-50 karakter: huruf kecil, angka, titik, "
                   "strip, atau garis bawah.", "danger")
         elif len(password) < PANJANG_PASSWORD_MINIMAL:
@@ -58,17 +72,24 @@ def setup():
             flash("Konfirmasi password tidak sama.", "danger")
         else:
             try:
-                pengguna_model.buat_admin(username, nama or username, password)
+                # Atomik: request setup bersamaan tidak bisa sama-sama
+                # membuat admin pertama.
+                dibuat = pengguna_model.buat_admin_pertama(
+                    username, nama or username, password)
             except Exception as error:
                 print(f"Gagal membuat admin: {error}")
                 flash("Akun admin gagal dibuat. Periksa koneksi database.",
                       "danger")
                 return redirect(url_for("auth.setup"))
+            if not dibuat:
+                flash("Akun admin sudah ada. Silakan login.", "warning")
+                return redirect(url_for("auth.login"))
             session.clear()
             session.permanent = True
             session["pengguna"] = username
             session["nama_pengguna"] = nama or username
             session["peran"] = "admin"
+            session["sesi_versi"] = 1
             flash("Akun admin berhasil dibuat. Selamat datang di FixPoint!",
                   "success")
             return redirect(url_for("dashboard"))
@@ -122,7 +143,8 @@ def login():
             session.permanent = True
             session["pengguna"] = pengguna["username"]
             session["nama_pengguna"] = pengguna.get("nama") or pengguna["username"]
-            session["peran"] = pengguna.get("peran") or "admin"
+            session["peran"] = peran_aman(pengguna.get("peran"))
+            session["sesi_versi"] = pengguna.get("sesi_versi") or 1
             flash(f"Selamat datang, {session['nama_pengguna']}!", "success")
             return redirect(tujuan)
 
@@ -235,7 +257,7 @@ def ubah_peran(username):
     elif username == session.get("pengguna"):
         flash("Peran akun yang sedang kamu pakai tidak bisa diubah sendiri.",
               "warning")
-    elif (akun.get("peran") or "admin") == "admin" and peran != "admin" \
+    elif peran_aman(akun.get("peran")) == "admin" and peran != "admin" \
             and pengguna_model.jumlah_admin() <= 1:
         flash("Admin terakhir tidak bisa diturunkan perannya.", "warning")
     else:
@@ -397,7 +419,10 @@ def backup_database():
             isi,
             mimetype="application/sql",
             headers={"Content-Disposition":
-                     f'attachment; filename="{nama_file}"'},
+                     f'attachment; filename="{nama_file}"',
+                     # Berisi hash password + seluruh data pelanggan:
+                     # jangan sampai tersimpan di cache browser/proxy.
+                     "Cache-Control": "private, no-store"},
         )
     except Exception as error:
         print(f"Gagal membuat backup: {error}")

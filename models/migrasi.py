@@ -290,6 +290,9 @@ def pastikan_skema():
         kolom_baru = [
             ("pengguna", "peran",
              "VARCHAR(20) NOT NULL DEFAULT 'admin'"),
+            # Naik tiap reset password/ganti peran: sesi lama dicabut.
+            ("pengguna", "sesi_versi",
+             "INT NOT NULL DEFAULT 1"),
             ("transaksi_servis", "garansi_hari",
              "INT NOT NULL DEFAULT 30"),
             ("sparepart", "stok_minimum",

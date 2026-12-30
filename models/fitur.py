@@ -42,6 +42,15 @@ HAK_AKSES = {
 }
 
 
+def peran_aman(peran):
+    """Peran yang benar-benar dipakai untuk keputusan akses.
+
+    Peran kosong atau tidak dikenal (data lama/korup, typo) turun ke
+    peran paling terbatas, bukan naik menjadi admin.
+    """
+    return peran if peran in PERAN else "kasir"
+
+
 def boleh(peran, area):
     if peran == "admin":
         return True
@@ -218,9 +227,11 @@ def tautan_wa(transaksi, total_biaya=None, sisa=None, url_cek_nota=None):
     if sisa is not None and Decimal(str(sisa)) > 0:
         baris.append(f"Sisa pembayaran: {rupiah(sisa)}.")
     if url_cek_nota:
+        # Tautan berisi token cek nota: jangan diteruskan ke orang
+        # lain, pemegang tautan bisa melihat status servis ini.
         baris.append(
-            f"Cek status kapan saja di {url_cek_nota} dengan nomor nota "
-            f"#{nota} dan nomor telepon terdaftar. Terima kasih!")
+            f"Cek status kapan saja lewat tautan pribadi ini: "
+            f"{url_cek_nota} Terima kasih!")
     else:
         baris.append(
             f"Cek status kapan saja di halaman Cek Nota dengan nomor nota "
