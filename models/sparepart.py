@@ -5,13 +5,13 @@ class Sparepart(BaseModel):
     table = "sparepart"
     primary_key = "id_sparepart"
 
-    def semua(self, keyword=""):
+    def semua(self, keyword="", batas=None):
         pola = pola_pencarian(keyword)
         return self._fetch_all(
             """SELECT * FROM sparepart
                WHERE nama_sparepart LIKE %s ESCAPE '!' OR kategori LIKE %s ESCAPE '!'
-               ORDER BY id_sparepart DESC""",
-            (pola, pola)
+               ORDER BY id_sparepart DESC LIMIT %s""",
+            (pola, pola, batas or 100000)
         )
 
     def cari(self, id_sparepart):

@@ -7,7 +7,8 @@ from flask import (Blueprint, abort, flash, redirect, render_template,
 from connection import get_connection
 from models.fitur import (info_garansi, ringkasan_bayar, samarkan,
                           total_dibayar)
-from keamanan import catat_percobaan_gagal, percobaan_terkunci
+from keamanan import (catat_percobaan_gagal, percobaan_terkunci,
+                      token_cek_nota_valid)
 from models.kode_qr import qr_cek_nota
 
 nota_bp = Blueprint("nota", __name__)
@@ -15,6 +16,17 @@ nota_bp = Blueprint("nota", __name__)
 
 def _hanya_angka(teks):
     return re.sub(r"\D", "", teks or "")
+
+
+def _samarkan_nama(nama):
+    """Nama pelanggan di halaman publik: nama depan + inisial saja."""
+    bagian = (nama or "").split()
+    if not bagian:
+        return "-"
+    if len(bagian) == 1:
+        return bagian[0]
+    return bagian[0] + " " + "".join(
+        kata[0].upper() + "." for kata in bagian[1:] if kata)
 
 
 def _ambil_nota(id_servis):
@@ -70,21 +82,34 @@ def _ambil_nota(id_servis):
 def cek():
     """Cek status servis untuk pelanggan, tanpa login.
 
-    Nomor nota saja tidak cukup: nomor telepon pelanggan harus cocok,
-    supaya nota orang lain tidak bisa diintip.
+    Dua jalan masuk: tautan bertoken dari QR/WhatsApp (token HMAC
+    yang tidak bisa ditebak dari nomor nota), atau manual dengan
+    nomor nota + nomor telepon terdaftar yang kena rate limit per
+    IP dan per nomor nota. Nama pelanggan selalu disamarkan.
     """
     transaksi = None
     sparepart = []
     total_sparepart = total_biaya = Decimal("0.00")
     bayar = garansi = None
-    # QR di nota/struk mengarah ke sini dengan ?nota=<id>: nomor nota
-    # terisi otomatis, tetapi data tetap tertutup sampai nomor telepon
-    # yang terdaftar cocok.
     kode_nota = _hanya_angka(
         request.args.get("nota", "") or request.args.get("kode_nota", "")
     )[:20]
     nota_terisi_awal = bool(kode_nota)
     no_telepon = ""
+
+    # Tautan bertoken: pemegang QR/tautan WhatsApp langsung melihat
+    # statusnya. Token salah diam-diam jatuh ke form manual, tanpa
+    # membocorkan apakah nomor notanya ada.
+    if request.method == "GET" and kode_nota and token_cek_nota_valid(
+            int(kode_nota), request.args.get("token", "")):
+        try:
+            hasil = _ambil_nota(int(kode_nota))
+        except Exception as error:
+            print(f"Gagal mengecek nota: {error}")
+            hasil = (None, [], Decimal("0.00"), Decimal("0.00"), None, None)
+        if hasil[0]:
+            (transaksi, sparepart, total_sparepart, total_biaya,
+             bayar, garansi) = hasil
 
     if request.method == "POST":
         kode_nota = request.form.get("kode_nota", "").strip()
@@ -97,7 +122,10 @@ def cek():
             flash("Isi nomor nota dan nomor telepon yang terdaftar.", "danger")
         elif percobaan_terkunci("cek_nota", request.remote_addr,
                                 str(id_servis)) or \
-                percobaan_terkunci("cek_nota_ip", request.remote_addr, ""):
+                percobaan_terkunci("cek_nota_ip", request.remote_addr,
+                                   "") or \
+                percobaan_terkunci("cek_nota_global", "",
+                                   str(id_servis)):
             # Kunci sementara setelah gagal berulang, supaya nomor
             # telepon pelanggan tidak bisa ditebak brute force.
             flash("Terlalu banyak percobaan gagal. "
@@ -127,9 +155,19 @@ def cek():
                                       str(id_servis))
                 catat_percobaan_gagal("cek_nota_ip", request.remote_addr,
                                       "")
+                catat_percobaan_gagal("cek_nota_global", "",
+                                      str(id_servis))
                 # Pesan yang sama untuk nota tidak ada / telepon salah.
                 flash("Nota tidak ditemukan. Periksa nomor nota dan nomor "
                       "telepon yang terdaftar.", "danger")
+
+    if transaksi:
+        # Halaman publik tidak menampilkan nama lengkap pelanggan.
+        transaksi = dict(transaksi)
+        transaksi["nama_pelanggan"] = _samarkan_nama(
+            transaksi.get("nama_pelanggan"))
+        transaksi.pop("no_telepon", None)
+        transaksi.pop("tanda_tangan", None)
 
     return render_template(
         "nota/cek.html",

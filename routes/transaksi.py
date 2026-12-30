@@ -8,6 +8,7 @@ from flask import (Blueprint, abort, current_app, flash, redirect,
 from connection import get_connection
 from models.base_model import pola_pencarian
 from models.fitur import (METODE_BAYAR, boleh, catat_riwayat_status,
+                          peran_aman,
                           catat_riwayat_stok, daftar_pembayaran,
                           info_garansi, ringkasan_bayar, tautan_wa,
                           tautan_wa_persetujuan, total_dibayar,
@@ -558,7 +559,7 @@ def detail(id):
 
         # Pola kunci hanya untuk admin/teknisi. Untuk kasir nilainya
         # dibuang sebelum render, bukan hanya disembunyikan di HTML.
-        if boleh(session.get("peran") or "admin", "pola_kunci"):
+        if boleh(peran_aman(session.get("peran")), "pola_kunci"):
             transaksi["pola_kunci"] = dekripsi_pola_kunci(
                 transaksi.get("pola_kunci"))
         else:

@@ -52,7 +52,7 @@ class TransaksiServis(BaseModel):
         "Selesai", "Diambil", "Dibatalkan"
     )
 
-    def semua(self, keyword=""):
+    def semua(self, keyword="", batas=None):
         pola = pola_pencarian(keyword)
         return self._fetch_all(
             """SELECT ts.*, p.jenis_perangkat, p.merek, p.model,
@@ -63,8 +63,8 @@ class TransaksiServis(BaseModel):
                JOIN teknisi t ON ts.id_teknisi=t.id_teknisi
                WHERE pl.nama LIKE %s ESCAPE '!' OR p.merek LIKE %s ESCAPE '!'
                OR p.model LIKE %s ESCAPE '!' OR ts.status_servis LIKE %s ESCAPE '!'
-               ORDER BY ts.id_servis DESC""",
-            (pola, pola, pola, pola)
+               ORDER BY ts.id_servis DESC LIMIT %s""",
+            (pola, pola, pola, pola, batas or 100000)
         )
 
     def cari(self, id_servis):

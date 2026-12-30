@@ -5,15 +5,15 @@ class Perangkat(BaseModel):
     table = "perangkat"
     primary_key = "id_perangkat"
 
-    def semua(self, keyword=""):
+    def semua(self, keyword="", batas=None):
         pola = pola_pencarian(keyword)
         return self._fetch_all(
             """SELECT p.*, pl.nama AS nama_pelanggan
                FROM perangkat p JOIN pelanggan pl
                ON p.id_pelanggan=pl.id_pelanggan
                WHERE p.merek LIKE %s ESCAPE '!' OR p.model LIKE %s ESCAPE '!' OR pl.nama LIKE %s ESCAPE '!'
-               ORDER BY p.id_perangkat DESC""",
-            (pola, pola, pola)
+               ORDER BY p.id_perangkat DESC LIMIT %s""",
+            (pola, pola, pola, batas or 100000)
         )
 
     def cari(self, id_perangkat):

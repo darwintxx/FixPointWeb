@@ -8,6 +8,7 @@ POLA_KUNCI_ENCRYPTION_KEY (bila diisi) atau SECRET_KEY.
 """
 import base64
 import hashlib
+import hmac
 import logging
 import os
 import secrets
@@ -128,6 +129,28 @@ def dekripsi_pola_kunci(nilai):
         return None
 
 
+# --- Token cek nota (tautan QR/WhatsApp) ----------------------------------
+
+def token_cek_nota(id_servis):
+    """Token bearer untuk tautan cek nota satu transaksi.
+
+    HMAC dari SECRET_KEY efektif, jadi tidak perlu kolom baru dan
+    tidak bisa ditebak dari nomor nota yang berurutan. Mengganti
+    SECRET_KEY membuat tautan lama tidak berlaku; pelanggan tetap
+    bisa cek manual dengan nomor nota + nomor telepon.
+    """
+    return hmac.new(
+        secret_efektif().encode("utf-8"),
+        f"fixpoint-cek-nota-v1:{id_servis}".encode("utf-8"),
+        hashlib.sha256).hexdigest()[:32]
+
+
+def token_cek_nota_valid(id_servis, token):
+    if not id_servis or not token:
+        return False
+    return secrets.compare_digest(token_cek_nota(id_servis), str(token))
+
+
 # --- Rate limit berbasis database -----------------------------------------
 
 # jenis -> (maks gagal, jendela menit)
@@ -136,6 +159,10 @@ BATAS_PERCOBAAN = {
     "login_ip": (20, 15),    # per IP saja, anti ganti-ganti username
     "cek_nota": (10, 15),    # per IP + nomor nota
     "cek_nota_ip": (30, 15),  # per IP saja
+    # Per nomor nota dari IP mana pun: menahan tebakan nomor telepon
+    # terdistribusi. Pelanggan sah tetap bisa masuk lewat tautan
+    # bertoken dari QR/WhatsApp, yang tidak kena batas ini.
+    "cek_nota_global": (20, 15),
     "backup": (5, 15),       # konfirmasi password backup per IP + admin
     "setup": (5, 15),        # pembuatan admin pertama per IP
 }

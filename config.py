@@ -40,10 +40,17 @@ class Config:
     # Debug mati secara bawaan; nyalakan hanya saat mengembangkan
     # lewat FLASK_DEBUG=true di .env.
     DEBUG = _DEBUG
-    # 0.0.0.0 = bisa diakses perangkat lain di WiFi yang sama (HP, dll).
-    # Ganti ke 127.0.0.1 di .env bila hanya ingin dibuka dari laptop ini.
-    HOST = os.getenv("FLASK_HOST", "0.0.0.0")
+    # Bawaan hanya dari laptop ini. Isi FLASK_HOST=0.0.0.0 di .env
+    # bila memang ingin dibuka dari perangkat lain di WiFi yang sama;
+    # siapa pun di jaringan itu lalu bisa mencapai halaman login.
+    HOST = os.getenv("FLASK_HOST", "127.0.0.1")
     PORT = int(os.getenv("FLASK_PORT", "5000"))
+    # Header X-Forwarded-* hanya dipercaya bila aplikasi benar-benar
+    # di belakang proxy tepercaya (Railway, atau TRUST_PROXY=true
+    # untuk proxy sendiri). Tanpa itu, klien yang terhubung langsung
+    # bisa memalsukan IP (melewati rate limit) dan host (meracuni
+    # tautan QR/WhatsApp yang dibuat aplikasi).
+    TRUST_PROXY = _bool_env("TRUST_PROXY", _DI_RAILWAY)
 
     # Cookie sesi: hanya lewat HTTPS (kecuali dev lokal di atas),
     # tidak bisa dibaca JavaScript, SameSite=Lax, umur maksimal 12 jam.

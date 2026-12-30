@@ -463,12 +463,15 @@ def export_excel():
         output = BytesIO()
         wb.save(output)
         output.seek(0)
-        return send_file(
+        respons = send_file(
             output,
             as_attachment=True,
             download_name="laporan_fixpoint.xlsx",
             mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
+        # Laporan keuangan: jangan tersimpan di cache browser/proxy.
+        respons.headers["Cache-Control"] = "private, no-store"
+        return respons
     except ImportError:
         return "Library openpyxl belum terpasang. Jalankan: py -m pip install openpyxl", 500
     except (ValueError, ConnectionError) as error:
@@ -616,12 +619,14 @@ def export_pdf():
         doc.build(story)
         output.seek(0)
 
-        return send_file(
+        respons = send_file(
             output,
             as_attachment=True,
             download_name="laporan_fixpoint.pdf",
             mimetype="application/pdf"
         )
+        respons.headers["Cache-Control"] = "private, no-store"
+        return respons
     except ImportError:
         return "Library reportlab belum terpasang. Jalankan: py -m pip install reportlab", 500
     except (ValueError, ConnectionError) as error:
